@@ -241,7 +241,7 @@ export function Ending({ run }: { run: Run }) {
         <p class="masthead"><span>The Highland Tuber</span><small>{run.won ? 'Extra edition' : 'Page 14, below the crossword'}</small></p>
         <h2>{run.won ? 'IT WAS A SWEET POTATO' : 'LOCAL FARM STILL THERE'}</h2>
         <div class="columns">
-          <div class="photo"><Art id={run.won ? 'yam' : 'leona'} kind="plate" /><small>{run.won ? 'Exhibit A, photographed moments before it was eaten.' : 'A potato, seen here not being a fry.'}</small></div>
+          <div class="photo"><Art id={run.won ? 'yam' : 'leona'} kind="plate" /><small>{run.won ? 'Exhibit A, photographed moments before it was eaten.' : 'A potato, seen here not being a fry.'}</small>{run.won && <span class="stamp giant">Not a yam</span>}</div>
           <div>
             {run.won ? (
               <>
@@ -262,7 +262,6 @@ export function Ending({ run }: { run: Run }) {
           <button class="btn paper big" onClick={startRun}>New farm</button>
           <button class="btn slate big" onClick={toTitle}>Title screen</button>
         </div>
-        {run.won && <span class="stamp giant">Not a yam</span>}
       </div>
     </Sheet>
   )

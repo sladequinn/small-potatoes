@@ -72,21 +72,25 @@ function printLogo(target: HTMLCanvasElement) {
   g.restore()
 
   const stamp = plate((x) => {
-    x.save()
-    x.translate(1100, 188)
+    x.translate(1096, 186)
     x.rotate(-0.13)
-    x.strokeStyle = '#e0303c'
-    x.lineWidth = 13
-    x.strokeRect(-292, -84, 584, 168)
-    x.lineWidth = 4
-    x.strokeRect(-272, -65, 544, 130)
-    x.fillStyle = '#e0303c'
+    x.fillRect(-300, -88, 600, 176)
+    x.globalCompositeOperation = 'destination-out'
+    x.lineWidth = 6
+    x.strokeRect(-282, -70, 564, 140)
     x.textAlign = 'center'
     x.textBaseline = 'middle'
     x.font = face(97)
     x.fillText('NOT A YAM.', 0, 8, 510)
-    x.restore()
-  }, '#e0303c', 2600)
+    x.setTransform(1, 0, 0, 1, 0, 0)
+  }, '#d3222f', 2400)
+  // Paper shows through the cut letters so the badge reads over any sky.
+  g.save()
+  g.translate(1096, 186)
+  g.rotate(-0.13)
+  g.fillStyle = C.paper
+  g.fillRect(-296, -84, 592, 168)
+  g.restore()
   g.drawImage(stamp, 0, 0)
 }
 

@@ -19,7 +19,7 @@ export function Hud({ run }: { run: Run }) {
   const y = d ? d.y : (f?.yield ?? 0)
   const fl = d ? d.f : (f?.flavor ?? 1)
   const total = d ? d.total : (f?.score ?? 0)
-  const shown = run.score + (d?.total ?? 0)
+  const shown = run.score + (d?.banked ? 0 : (d?.total ?? 0))
   const pct = Math.min(100, (shown / run.quota) * 100)
   const ghost = f ? Math.min(100, ((run.score + f.score) / run.quota) * 100) : pct
   const camp = CAMPAIGNS[run.campaign]
@@ -30,7 +30,7 @@ export function Hud({ run }: { run: Run }) {
         <span>{SEASON_NAMES[(run.season - 1) % SEASON_NAMES.length]}</span>
       </div>
       <div class="quota">
-        <div class="quota-row"><span>Market quota</span><b>{fmt(run.quota)}</b></div>
+        <div class="quota-row"><span><i class="wide">Market quota</i><i class="narrow">Quota</i></span><b>{fmt(run.quota)}</b></div>
         <div class="bar" role="img" aria-label={`${fmt(shown)} of ${fmt(run.quota)}`}><i class="ghost" style={{ width: `${ghost}%` }} /><i style={{ width: `${pct}%` }} /></div>
         <div class="quota-row sub"><span>Sold so far</span><b>{fmt(shown)}</b></div>
       </div>
@@ -133,7 +133,7 @@ export function Plots({ run }: { run: Run }) {
             key={p}
             class="plot"
             aria-label={`${z.name} plot ${p + 1}, ${what}${tag ? `, ${tag.text}` : ''}`}
-            style={{ left: q.x - L.pw / 2, top: q.top - q.plant, width: L.pw, height: q.plant + q.soil * 1.1 }}
+            style={{ left: `${q.x - L.pw / 2}px`, top: `${q.top - q.plant}px`, width: `${L.pw}px`, height: `${q.plant + q.soil * 1.1}px` }}
             onPointerDown={(e) => { if (u !== null && S.sel === null) startDrag(e, u) }}
             onPointerEnter={(e) => e.pointerType === 'mouse' && setHover(p)}
             onPointerLeave={() => S.hover === p && setHover(-1)}

@@ -272,7 +272,7 @@ function cached(key: string, w: number, h: number, draw: (c: Ctx) => void) {
   return c
 }
 
-export type Portrait = 'whole' | 'pair' | 'plate'
+export type Portrait = 'whole' | 'pair' | 'plate' | 'slice'
 
 /** Lineage art as an image URL for the DOM: cards, ledger plates, packets. */
 export function portraitUrl(id: string, kind: Portrait = 'pair'): string {
@@ -280,11 +280,14 @@ export function portraitUrl(id: string, kind: Portrait = 'pair'): string {
   const hit = urls.get(key)
   if (hit) return hit
   const g = lineage(id).genes
-  const [w, h] = kind === 'plate' ? [760, 720] : kind === 'whole' ? [200, 170] : [300, 220]
+  const [w, h] = kind === 'plate' ? [760, 720] : kind === 'whole' ? [400, 340] : kind === 'slice' ? [400, 360] : [300, 220]
   const [c, x] = canvas(w, h)
   if (kind === 'whole') {
     x.translate(w / 2, h / 2)
-    drawTuber(x, g, 68)
+    drawTuber(x, g, 136)
+  } else if (kind === 'slice') {
+    x.translate(w / 2, h / 2)
+    drawSlice(x, g, 180)
   } else if (kind === 'pair') {
     x.save()
     x.translate(126, 100)

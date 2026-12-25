@@ -11,7 +11,7 @@ import { bump, fmt, S } from './store.ts'
 
 export function Market({ run }: { run: Run }) {
   const m = run.market!
-  const [cellar, setCellar] = useState(false)
+  const [cellar, setCellar] = useState(() => innerWidth >= 900)
   const full = run.relics.length >= R.MAX_RELICS
   const bag = [...new Set(Object.values(run.seeds))].filter((x) => x !== 'yam').sort((a, b) => R.livingCount(run, a) - R.livingCount(run, b))
   const nextQ = R.quotaFor({ ...run, campaign: 'none' }, run.season + 1)

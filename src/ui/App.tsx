@@ -18,7 +18,7 @@ function fieldRect(title: boolean): Rect {
   const W = innerWidth
   const H = innerHeight
   const wide = W >= 900
-  if (title) return wide ? { x: W * 0.46, y: H * 0.1, w: W * 0.54, h: H * 0.86 } : { x: 0, y: H * 0.5, w: W, h: H * 0.5 }
+  if (title) return wide ? { x: W * 0.55, y: H * 0.12, w: W * 0.41, h: H * 0.8 } : { x: 0, y: H * 0.5, w: W, h: H * 0.5 }
   const box = (q: string) => document.querySelector(q)?.getBoundingClientRect()
   const hand = box('.hand-zone')
   const hud = box('.hud')

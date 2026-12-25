@@ -233,7 +233,7 @@ export class Stage {
 
     this.clouds(g, t)
     this.condor(g, t)
-    this.billboard(g, cx + pw * 2.0, L.plots[0].top + rowH * 0.62, pw)
+    this.billboard(g, Math.min(cx + pw * 2.62, W - 6), L.plots[0].top - rowH * 0.02, pw)
     g.drawImage(this.bg!.land, 0, 0, W, H)
     const blink = t % 4.1 < 0.13
     drawAlpaca(g, cx + pw * 2.22, L.plots[3].top + 2, pw * 0.21, blink, Math.sin(t * 7) * (Math.sin(t * 0.7) > 0 ? 1 : 0))
@@ -285,16 +285,16 @@ export class Stage {
   }
 
   /** Big Yam's only honest instrument: the sign grows with its market share. */
-  private billboard(g: Ctx, left: number, base: number, pw: number) {
+  private billboard(g: Ctx, right: number, base: number, pw: number) {
     const { share, exposed } = this.view
-    const k = exposed ? 0.8 : 0.5 + share * 0.0062
+    const k = exposed ? 0.8 : 0.52 + share * 0.0055
     const w = pw * k
     const h = w * 0.62
-    const x = left + w / 2 + 5
-    const y = base - pw * 0.46 - h
+    const x = right - w / 2
+    const y = base - pw * 0.1 - h
     g.fillStyle = '#6a6a6e'
-    g.fillRect(x - w * 0.32, y + h, w * 0.07, base - y - h)
-    g.fillRect(x + w * 0.25, y + h, w * 0.07, base - y - h)
+    g.fillRect(x - w * 0.32, y + h, w * 0.07, pw * 0.9)
+    g.fillRect(x + w * 0.25, y + h, w * 0.07, pw * 0.9)
     if (exposed || share <= 0) {
       g.strokeStyle = '#6a6a6e'
       g.lineWidth = 3
