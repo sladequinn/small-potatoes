@@ -43,7 +43,10 @@ class Sound {
     comp.release.value = 0.16
     this.master = c.createGain()
     this.master.gain.value = this.level
-    this.master.connect(comp).connect(c.destination)
+    // The compressor adds makeup gain, so the loudest harvests would clip without this.
+    const trim = c.createGain()
+    trim.gain.value = 0.86
+    this.master.connect(comp).connect(trim).connect(c.destination)
     this.sfx = c.createGain()
     this.sfx.gain.value = 0.9
     this.sfx.connect(this.master)
