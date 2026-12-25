@@ -44,6 +44,9 @@ export function resumeRun() {
   S.screen = 'run'
   S.sel = null
   S.disp = null
+  S.reveals = []
+  S.afterReveals = null
+  S.slam = null
   S.busy = false
   // The tab may have closed between a harvest and the next deal.
   const run = S.run
@@ -57,6 +60,8 @@ export function resumeRun() {
 export function toTitle() {
   S.screen = 'title'
   S.menuOpen = false
+  S.busy = false
+  S.disp = null
   S.sel = null
   S.reveals = []
   audio.click()
@@ -131,7 +136,7 @@ const POP: Record<Step['kind'], (s: Step) => [string, 'yield' | 'flavor' | 'mult
   yam: () => null,
 }
 
-async function play(r: HarvestResult) {
+async function play(r: HarvestResult, gone: () => boolean) {
   const st = S.stage!
   let chain = 0
   let n = 0
@@ -139,6 +144,7 @@ async function play(r: HarvestResult) {
   bump()
   await sleep(160)
   for (const s of r.steps) {
+    if (gone()) break
     const power = Math.min(1, n / 34)
     const pop = POP[s.kind](s)
     if (s.head && s.kind !== 'death' && s.kind !== 'trample' && s.kind !== 'yam') {
@@ -189,8 +195,11 @@ export async function harvest() {
   bump()
   S.busy = true
   st.view.links = false
-  await play(r)
+  // Quitting mid-harvest drops it uncommitted; the save still holds the planted terraces.
+  const gone = () => S.run !== run || S.screen !== 'run'
+  await play(r, gone)
   await sleep(200 * hurry)
+  if (gone()) return
 
   const single = r.score / run.quota
   const nuclear = single >= 1
@@ -209,9 +218,11 @@ export async function harvest() {
   st.haul(r.survivors, box ? box.x + box.width / 2 : 100, box ? box.y + box.height / 2 : 100)
   st.view.board = st.view.board.map((id) => (id === 'yam' ? id : null))
   await sleep(nuclear ? 1150 : 750)
+  if (gone()) return
 
   noteHarvest(run, r)
   const out = R.commitHarvest(run, r)
+  if (S.disp) S.disp.banked = true
   run.tutorial = Math.max(run.tutorial, 3)
   for (const id of out.extinct) {
     note(id).extinctions++
@@ -234,6 +245,7 @@ export async function harvest() {
       bump()
       await sleep(1000)
       S.slam = null
+      if (gone()) return
       R.closeSeason(run)
       S.ledger.bestSeason = Math.max(S.ledger.bestSeason, run.season)
       audio.cash()

@@ -56,7 +56,7 @@ export const S = {
   sel: null as number | null,
   hover: -1,
   drag: null as { uid: number; x: number; y: number } | null,
-  disp: null as { y: number; f: number; total: number | null; beat: number; chain: number } | null,
+  disp: null as { y: number; f: number; total: number | null; beat: number; chain: number; banked?: boolean } | null,
   relicPing: null as string | null,
   slam: null as { text: string; tone: 'red' | 'gold'; n: number } | null,
   reveals: [] as Reveal[],
