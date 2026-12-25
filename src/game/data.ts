@@ -22,7 +22,7 @@ export const TRAITS: Record<TraitId, TraitInfo> = {
     icon: 'M12 1l2.2 6.2L20 4l-3.2 5.8L23 12l-6.2 2.2L20 20l-5.8-3.2L12 23l-2.2-6.2L4 20l3.2-5.8L1 12l6.2-2.2L4 4l5.8 3.2z',
   },
   frost: {
-    name: 'Frost-Proof', short: 'Survives frost, shelters neighbours', text: 'Survives the Freeze Line and keeps every neighbour alive up there too.',
+    name: 'Frost-Proof', short: 'Keeps neighbours alive in frost', text: 'Survives the Freeze Line and keeps every neighbour alive up there too.',
     adj: 'Unbothered', noun: 'Blanket',
     icon: 'M11 2h2v5l3-3 1.5 1.5L13 10v1h1l4.500-4.500L20 8l-3 3h5v2h-5l3 3-1.500 1.500L14 13h-1v1l4.500 4.500L16 20l-3-3v5h-2v-5l-3 3-1.500-1.500L11 14v-1h-1l-4.500 4.500L4 16l3-3H2v-2h5L4 8l1.500-1.500L10 11h1v-1L6.500 5.500 8 4l3 3z',
   },
@@ -32,7 +32,7 @@ export const TRAITS: Record<TraitId, TraitInfo> = {
     icon: 'M5 3h14l-5 8v2l5 8H5l5-8v-2zM9 6l3 4 3-4z',
   },
   blight: {
-    name: 'Blight-Immune', short: 'Protects itself and neighbours from blight', text: 'Neither it nor its neighbours can catch blight. +15 Yield on the Valley Floor.',
+    name: 'Blight-Immune', short: 'Keeps neighbours safe from blight', text: 'Neither it nor its neighbours can catch blight. +15 Yield on the Valley Floor.',
     adj: 'Smug', noun: 'Apothecary',
     icon: 'M12 1l9 4v7c0 6-4.500 9.500-9 11-4.500-1.500-9-5-9-11V5zM10.500 7v3.500H7v3h3.500V17h3v-3.500H17v-3h-3.500V7z',
   },
@@ -200,7 +200,7 @@ export interface Campaign {
 export const CAMPAIGNS: Record<CampaignId, Campaign> = {
   none: { id: 'none', title: 'BIG YAM™ IS LISTENING', slogan: 'Have you considered eating something beige?', effect: 'No interference this season. They haven’t noticed you yet.', offer: 'Act now! Supplies are infinite and identical.' },
   beige: { id: 'beige', title: 'BEIGE IS THE NEW BEIGE', slogan: 'Colour in food is a known cause of having opinions.', effect: 'Neon Flesh does nothing this season.', offer: 'Buy one Beige, get one Beige!' },
-  uniform: { id: 'uniform', title: 'ORDINANCE 12-B: UNIFORMITY', slogan: 'Two different potatoes were seen touching. Never again.', effect: 'Each plant cross-pollinates with one neighbour at most.', offer: 'Report a mingling tuber. Win a visor!' },
+  uniform: { id: 'uniform', title: 'ORDINANCE 12B: UNIFORMITY', slogan: 'Two different potatoes were seen touching. Never again.', effect: 'Each plant cross-pollinates with one neighbour at most.', offer: 'Report a mingling tuber. Win a visor!' },
   fries: { id: 'fries', title: 'FREE FRY FRIDAYS™', slogan: 'It’s Friday every day, if you stop checking.', effect: 'The Market Quota is 20% higher this season.', offer: 'Limit 400 per child!' },
   roads: { id: 'roads', title: 'HIGHWAY IMPROVEMENT', slogan: 'We’re putting a drive-thru through your drive.', effect: 'Two Mid-Slope plots are taped off all season.', offer: 'Now with 60% more off-ramp!' },
   duster: { id: 'duster', title: 'COMPLIMENTARY CROP DUSTING', slogan: 'You didn’t ask. You didn’t have to.', effect: 'Blight threatens three Valley plots at every harvest.', offer: 'Free sample! Then more free sample!' },

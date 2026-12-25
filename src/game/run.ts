@@ -14,7 +14,7 @@ export const HEAT_LIMIT = 3
 /** The crate turns up in the interlude after this season. */
 export const CRATE_SEASON = 4
 
-const QUOTAS = [30000, 60000, 110000, 210000, 400000, 750000, 1400000, 2600000]
+const QUOTAS = [45000, 75000, 120000, 210000, 400000, 750000, 1400000, 2600000]
 
 export function rand(run: Run) {
   const [v, n] = stepRng(run.rng)
@@ -41,7 +41,7 @@ export function quotaFor(run: Run, season = run.season) {
 export function newRun(seed: number): Run {
   const run: Run = {
     v: 1, rng: seed | 0, season: 0, phase: 'campaign', quota: 0, score: 0, best: 0,
-    harvestsLeft: HARVESTS, compostsLeft: COMPOSTS, cash: 4, chuno: 0, share: 22, heat: 0,
+    harvestsLeft: HARVESTS, compostsLeft: COMPOSTS, cash: 4, chuno: 0, share: 20, heat: 0,
     seeds: {}, nextUid: 1, draw: [], hand: [], discard: [], board: Array(PLOTS).fill(null),
     hazards: Array(PLOTS).fill(null), tape: [], relics: [], counters: { composted: 0, deaths: 0 },
     campaign: 'none', usedCampaigns: [], tasting: false, hybrids: {}, extinct: [], discoveredThisRun: [],
