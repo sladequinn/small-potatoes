@@ -15,6 +15,8 @@ export interface Layout {
   rowH: number
   field: Rect
   farm: FarmId
+  /** Plots too small for painted lettering. The interface sets signs and tags as real text instead. */
+  crisp: boolean
   /** Half-width of each terrace wall. */
   half: number[]
   plots: { x: number; top: number; soil: number; w: number; plant: number }[]
@@ -38,7 +40,7 @@ export function layoutFor(W: number, H: number, dpr: number, field: Rect, farm: 
   })
   const { sizes, shift } = FARMS[farm]
   const half = sizes.map((n, r) => (r === 2 ? Math.max(3.4, n / 2 + 0.6) : n / 2 + 0.47 + Math.abs(shift[r])) * pw)
-  return { W, H, dpr, cx, pw, rowH, field, farm, half, plots }
+  return { W, H, dpr, cx, pw, rowH, field, farm, crisp: pw < 110, half, plots }
 }
 
 function ridge(r: () => number, W: number, y: number, amp: number, n: number): Pt[] {
@@ -314,7 +316,7 @@ export function bakeMountain(L: Layout): { sky: HTMLCanvasElement; land: HTMLCan
   // Painted altitude signs.
   const fs = Math.max(9.5, Math.min(15, rowH * 0.075))
   const signs = zones(L.farm)
-  for (let row = 0; row < 3; row++) {
+  for (let row = 0; row < 3 && !L.crisp; row++) {
     const z = signs[row]
     const y = ledge[row] + rowH * 0.445
     g.font = `${fs}px "Saira Stencil One"`

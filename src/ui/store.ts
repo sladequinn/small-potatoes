@@ -154,6 +154,8 @@ export function fmt(n: number): string {
   for (const [d, s] of u) if (n >= d) return n / d >= 1e4 ? n.toExponential(2).replace('e+', 'e') : `${(n / d).toFixed(n / d < 100 ? 2 : 1)}${s}`
   return String(n)
 }
+/** For plots on a phone, where seven digits would have to be tiny. */
+const brief = (n: number) => (n < 1e5 || n >= 1e7 ? fmt(n) : n < 999500 ? `${Math.round(n / 1e3)}K` : `${(n / 1e6).toFixed(2)}M`)
 /** The engine counts in thousands; the farm is a business and does not. */
 export const money = (n: number) => `$${(n * 1000).toLocaleString('en-US')}`
 export const fmtF = (n: number) => (n >= 1000 ? fmt(n) : String(Math.round(n * 10) / 10))
@@ -207,7 +209,7 @@ export function syncStage() {
         top = d
         best = p
       }
-      return { text: (d >= 0 ? '+' : '−') + fmt(Math.abs(d)), tone: d >= 0 ? 'good' : 'bad' }
+      return { text: (d >= 0 ? '+' : '−') + (st.layout?.crisp ? brief : fmt)(Math.abs(d)), tone: d >= 0 ? 'good' : 'bad' }
     })
     if (best >= 0 && run.season === 1 && tags[best]) tags[best]!.tone = 'best'
     v.tags = tags

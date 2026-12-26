@@ -139,7 +139,7 @@ export class Stage {
     const near = this.pops.filter((q) => q.age < 0.3 && Math.abs(q.x - x) < L.pw * 0.7).length
     this.pops.push({
       x: x + (Math.random() - 0.5) * L.pw * 0.26, y: y - L.rowH * 0.12 - near * 24 * Math.min(1.3, size), text, kind, age: 0,
-      life: kind === 'mult' ? 1.1 : 0.85, size: size * Math.max(0.68, Math.min(1.15, L.pw / 150)), rot: (Math.random() - 0.5) * 0.22,
+      life: kind === 'mult' ? 1.1 : 0.85, size: size * Math.max(0.82, Math.min(1.15, L.pw / 150)), rot: (Math.random() - 0.5) * 0.22,
     })
     if (this.pops.length > 26) this.pops.shift()
   }
@@ -256,7 +256,7 @@ export class Stage {
     this.weather(g, dt, t)
     this.drawFlyers(g, dt)
     this.drawBits(g, dt)
-    for (let p = 0; p < 12; p++) this.tag(g, p)
+    if (!L.crisp) for (let p = 0; p < 12; p++) this.tag(g, p)
     this.drawPops(g, dt)
   }
 
@@ -454,7 +454,7 @@ export class Stage {
       g.drawImage(sprite, -w / 2, -h, w, h)
       g.filter = 'none'
       g.restore()
-      if (id === 'yam' && yam) this.yamBadge(g, q.x, q.top + q.soil * 0.86, yam)
+      if (id === 'yam' && yam && !L.crisp) this.yamBadge(g, q.x, q.top + q.soil * 0.86, yam)
     }
 
     if (hazards[p] === 'tape') {
@@ -655,6 +655,8 @@ export class Stage {
       g.rotate(p.rot)
       g.font = `${fs}px "Saira Stencil One"`
       const w = g.measureText(p.text).width
+      // Bare lettering gets lost against small terraces, so there Yield is printed on a label like Flavor is.
+      const label = p.kind === 'flavor' || p.kind === 'bad' || p.kind === 'chuno' || p.kind === 'cash' || (p.kind === 'yield' && this.layout.crisp)
       if (p.kind === 'mult') {
         const r = maker(p.text.length + Math.round(p.life * 10))
         const R = Math.max(w * 0.72, fs * 1.15)
@@ -670,17 +672,17 @@ export class Stage {
         g.translate(-3, -3)
         carvedOutline(g, star, 3, r)
         g.fillStyle = C.gold
-      } else if (p.kind === 'flavor' || p.kind === 'bad' || p.kind === 'chuno' || p.kind === 'cash') {
-        g.fillStyle = { flavor: C.red, bad: C.ink, chuno: C.indigo2, cash: C.moss2 }[p.kind]
+      } else if (label) {
+        g.fillStyle = { yield: C.ochre2, flavor: C.red, bad: C.ink, chuno: C.indigo2, cash: C.moss2, note: C.ink }[p.kind]
         g.fillRect(-w / 2 - fs * 0.34, -fs * 0.66, w + fs * 0.68, fs * 1.3)
         g.strokeStyle = C.ink
         g.lineWidth = 2.5
         g.strokeRect(-w / 2 - fs * 0.34, -fs * 0.66, w + fs * 0.68, fs * 1.3)
-        g.fillStyle = C.paper
+        g.fillStyle = p.kind === 'yield' ? C.ink : C.paper
       } else {
         g.fillStyle = p.kind === 'note' ? C.paper : C.ochre2
       }
-      if (p.kind !== 'flavor' && p.kind !== 'bad') {
+      if (p.kind !== 'flavor' && p.kind !== 'bad' && !(label && p.kind === 'yield')) {
         g.lineWidth = fs * 0.24
         g.strokeStyle = C.ink
         g.strokeText(p.text, 0, 1)

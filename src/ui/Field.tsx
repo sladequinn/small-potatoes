@@ -170,6 +170,30 @@ export function Rail({ run }: { run: Run }) {
   )
 }
 
+/** Small screens: terrace signs and plot numbers as real text, clear of the ink effects. Plot buttons already say all this aloud. */
+function Lettering({ run }: { run: Run }) {
+  const { layout: L, view } = S.stage!
+  const row = geometry(run.farm).row
+  const sign = Math.max(13, Math.min(15, L.rowH * 0.1))
+  const fit = (text: string, max: number) => `${Math.min(max, (L.pw - 12) / (text.length * (/^[+−]/.test(text) ? 0.55 : 0.48)))}px`
+  const calm = (text: string) => (/^[A-Z]/.test(text) ? text[0] + text.slice(1).toLowerCase() : text)
+  const yamAt = view.yam ? view.board.indexOf('yam') : -1
+  const badge = view.yam && (view.yam.cover >= 3 ? `${view.yam.growth}/3 grown` : `Cover ${view.yam.cover}/3`)
+  return (
+    <div class="lettering" aria-hidden="true">
+      {zones(run.farm).map((z, r) => (
+        <p key={z.name} class={`sign z${r}`} style={{ left: `${L.cx}px`, top: `${L.plots[row.indexOf(r)].top + L.rowH * 0.445}px`, fontSize: `${sign}px` }}>
+          <b>{z.name}</b><span>{z.rule[0].toUpperCase() + z.rule.slice(1)}</span>
+        </p>
+      ))}
+      {badge && yamAt >= 0 && <b class={`tag ${view.yam!.cover >= 3 ? 'safe' : 'bad'}`} style={{ left: `${L.plots[yamAt].x}px`, top: `${L.plots[yamAt].top + L.plots[yamAt].soil * 0.4}px`, fontSize: fit(badge, 13) }}>{badge}</b>}
+      {view.tags.map((t, p) => t && (
+        <b key={p} class={`tag ${t.tone} ${view.hover === p ? 'hot' : ''}`} style={{ left: `${L.plots[p].x}px`, top: `${L.plots[p].top + L.plots[p].soil * 0.48}px`, fontSize: fit(t.text, 16) }}>{calm(t.text)}</b>
+      ))}
+    </div>
+  )
+}
+
 export function Plots({ run }: { run: Run }) {
   const L = S.stage?.layout
   if (!L) return null
@@ -196,6 +220,7 @@ export function Plots({ run }: { run: Run }) {
           />
         )
       })}
+      {L.crisp && <Lettering run={run} />}
     </div>
   )
 }

@@ -132,6 +132,12 @@ a.btn { text-decoration: none; display: inline-grid; place-items: center; }
 .plots { position: absolute; inset: 0; pointer-events: none; }
 .plot { position: absolute; pointer-events: auto; touch-action: none; }
 .plot:focus-visible { outline-offset: -4px; }
+.lettering { position: absolute; inset: 0; pointer-events: none; }
+.sign, .tag { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; font-family: var(--body); font-weight: 700; line-height: 1.35; background: var(--paper); color: var(--ink); border: 2px solid var(--ink); border-radius: 3px; }
+.sign { display: flex; transition: opacity .2s; } .sign > * { padding: 0 .5em; }
+.sign span { color: #fff; } .z0 span { background: var(--indigo2); } .z1 span { background: var(--red); } .z2 span { background: var(--ochre2); color: var(--ink); }
+.is-busy .sign { opacity: .2; }
+.sign, .tag { font-variant-numeric: lining-nums tabular-nums; } .tag { padding: 0 4px; } .tag.best { background: var(--gold); } .tag.bad { background: var(--red); color: #fff; } .tag.flat { background: #b9ab8c; } .tag.safe { background: var(--moss); color: #fff; } .tag.hot { transform: translate(-50%, -50%) scale(1.15); z-index: 1; }
 
 /* Hand */
 .hand-zone { position: absolute; left: 276px; right: 12px; bottom: 0; height: 208px; display: grid; grid-template-columns: 128px minmax(0, 1fr) 150px; align-items: center; gap: 12px; transition: transform .25s; }
@@ -377,7 +383,7 @@ a.btn { text-decoration: none; display: inline-grid; place-items: center; }
 @media (max-width: 899px) and (min-height: 521px), (max-width: 899px) and (orientation: portrait) {
   :root { --card-w: 98px; --card-h: 146px; }
   .title { justify-content: flex-start; padding: 5vh 20px 24px; align-items: center; text-align: center; background: linear-gradient(rgba(12, 14, 22, .82) 30%, transparent 70%); gap: 16px; }
-  .logo { width: min(100%, 560px); margin: 0; } .premise { font-size: 18px; } .title-buttons { justify-content: center; }
+  .logo { width: min(100%, 560px); margin: 0; } .premise { font-size: 18px; } .title-buttons { justify-content: center; } .records { background: rgba(18, 15, 18, .85); border-radius: var(--cut); padding: 5px 14px 3px; }
   .hud { left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right)); top: max(8px, env(safe-area-inset-top)); bottom: auto; width: auto; display: grid; grid-template-columns: 1fr 1.12fr; gap: 6px; overflow: visible; }
   .season { padding: 5px 9px; } .season b { font-size: 18px; } .season em { font-size: 14px; } .season span { display: none; }
   .wide { display: none; } .narrow { display: inline; }
@@ -434,7 +440,7 @@ a.btn { text-decoration: none; display: inline-grid; place-items: center; }
   .relics { flex-direction: row; flex-wrap: wrap; gap: 3px; } .relic { width: auto; min-height: 0; padding: 0; border: 0; background: none; } .relic .ricon { padding: 2px; } .relic .ricon svg { width: 25px; height: 25px; } .relic-body, .relic.empty { display: none; }
   .rail-buttons { grid-template-columns: 1fr; gap: 5px; } .rail-buttons .btn { font-size: 14px; padding: 6px; min-height: 36px; border-width: 2px; }
   .hand-zone { left: calc(max(8px, env(safe-area-inset-left)) + 176px); right: max(8px, env(safe-area-inset-right)); height: calc(104px + env(safe-area-inset-bottom) / 2); grid-template-columns: 82px minmax(0, 1fr) 106px; gap: 6px; } .hand { padding: 0 2px 6px; } .compost-btn { height: 58px; font-size: 14px; padding: 4px; } .harvest-btn { height: 74px; font-size: 20px; padding: 4px; } .hand-zone .btn small { font-size: 12.5px; line-height: 1.1; }
-  .hand .card { padding: 2px; border-width: 2px; } .hand .card .art { width: 56px; height: 36px; margin-top: 15px; } .hand .card-top { inset: 2px 2px auto; } .hand .card-top b { font-size: 13px; padding: 2px 3px 1px; min-width: 20px; border-width: 1px; } .hand .card-name { font-size: 12px; } .hand .card-name[data-long] { font-size: 10.5px; } .hand .card-traits { flex-direction: row; justify-content: center; margin-top: 2px; gap: 3px; } .hand .card-trait i, .hand .card-traits small { display: none; } .hand .card.sel { transform: translateY(-10px); } .empty-hand { font-size: 22px; } .ghost-seed { width: 86px; margin: -66px 0 0 -38px; }
+  .hand .card { padding: 2px; border-width: 2px; } .hand .card .art { width: 56px; height: 36px; margin-top: 15px; } .hand .card-top { inset: 2px 2px auto; } .hand .card-top b { font-size: 13px; padding: 2px 3px 1px; min-width: 20px; border-width: 1px; } .hand .card-name { font-size: 12px; } .hand .card-name[data-long] { font-size: 10.5px; } .hand .card-traits { flex-direction: row; justify-content: center; margin-top: 2px; gap: 3px; } .hand .card-trait i, .hand .card-traits small { display: none; } .hand .card.sel { transform: translateY(-4px); } .empty-hand { font-size: 22px; } .ghost-seed { width: 86px; margin: -66px 0 0 -38px; }
   .coach, .peek { position: absolute; left: calc(max(8px, env(safe-area-inset-left)) + 176px); right: calc(max(8px, env(safe-area-inset-right)) + 112px); top: 8px; bottom: auto; transform: none; width: auto; max-width: none; min-height: 32px; border-width: 2px; padding: 3px 10px; font-size: 14px; line-height: 1.15; } .coach { z-index: 5; display: grid; place-content: center; }
   .peek { display: flex; flex-wrap: wrap; align-items: center; gap: 1px 12px; z-index: 4; background: var(--paper) var(--grain); color: var(--ink); border: 2px solid var(--ink); border-radius: var(--cut); text-align: left; } .peek b { font: 400 14px/1.1 var(--display); } .peek em { font: 700 12.5px/1 var(--body); color: var(--red2); } .peek span { display: flex; align-items: center; gap: 5px; } .peek .ticon { padding: 1px; align-self: center; }
   .sheet { padding: 10px max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); } .slam span { font-size: 74px; }
