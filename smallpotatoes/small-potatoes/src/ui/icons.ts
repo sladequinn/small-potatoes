@@ -1,0 +1,26 @@
+import type { RelicId } from '../game/types.ts'
+
+export const RELIC_ICONS: Record<RelicId, string> = {
+  manure: 'M4 20c-2-3 1-5 3-5-1-3 2-5 4-4 0-3 1-5 3-7 0 3 2 4 2 7 3-1 5 1 4 4 3 0 4 3 2 5zM8 17h3v1.500H8zm5-3h3v1.500h-3z',
+  glacial: 'M2 20L9 6l4 7 3-4 6 11zM9 9l-1.500 3.500L9 12l1.500 1.500zM17 2l2 3.500a2.200 2.200 0 11-4 0z',
+  salt: 'M8 3h8v3H8zM7 7h10l2 14H5zM9 10v2h2v-2zm4 2v2h2v-2zm-4 4v2h2v-2z',
+  cards: 'M3 7h14v14H3zM6 3h15v14h-2V5H6zM5 10h10v1.500H5zm0 4h10v1.500H5z',
+  bees: 'M9 8h6l2 4-2 7-3 3-3-3-2-7zM8 11.500h8v2H8zm.7 4h6.600v2H8.700zM2 4l7 3-2 4-5-3zm20 0l-7 3 2 4 5-3zM11 3h2v4h-2z',
+  quipu: 'M2 3h20v3H2zM4 6h2v5H4zm-1 5h4v3H3zm1 3h2v7H4zM9 6h2v8H9zm-1 8h4v3H8zM14 6h2v3h-2zm-1 3h4v3h-4zm1 3h2v9h-2zM19 6h2v7h-2zm-1 7h4v3h-4z',
+  altimeter: 'M12 2a10 10 0 100 20 10 10 0 000-20zm0 3a7 7 0 110 14 7 7 0 010-14zM11 12l5-5.500-2 7-2 1z',
+  chaski: 'M14 1.500a2.500 2.500 0 110 5 2.500 2.500 0 010-5zM8 8l6-1 3 4 4 1-1 2-5-1-1-1-2 4 4 3-1 4h-3l1-3-5-3-3 4H3l-1-2h4l4-7-3 1-2 3-2-1z',
+  moonshine: 'M9 1h5v5l4 4v12H5V10l4-4zM19 8h3v7h-3v-2h1v-3h-1zM8 13v6h1.500v-3.500l2 2 2-2V19H15v-6h-1.500l-2 2-2-2z',
+  neonsign: 'M2 3h20v14H2zM4 5v10h16V5zM6 7h2l2 3V7h2v6h-2L8 10v3H6zm8 0h4v1.500h-2v.8h2v1.500h-2V13h-2zM11 17h2v5h-2z',
+  vaccine: 'M16 1l7 7-2 2-1.500-1.500-8 8-4-4 8-8L14 3zM7 14l3 3-3 2-3 3-2-2 3-3z',
+  permit: 'M5 2h10l5 5v15H5zM8 8h6v2H8zm0 4h9v2H8zm4 5a2.500 2.500 0 105 0 2.500 2.500 0 00-5 0z',
+  llama: 'M14 2l2 3 2-3 1 5 3 2-1 3h-3v10h-3v-5H8v5H5v-8l-3-3 2-2h9V6z',
+  blanket: 'M3 3h18v3H3zm0 4h18v3l-3 2-3-2-3 2-3-2-3 2-3-2zm0 6l3 2 3-2 3 2 3-2 3 2 3-2v5H3zM4 19h1.500v3H4zm4 0h1.500v3H8zm4 0h1.500v3H12zm4 0h1.500v3H16z',
+  charango: 'M12 1h3v9c3 1 4 3 3 5 2 2 1 7-4 7s-7-4-5-7c-1-2 0-4 3-5zM13.500 14a2 2 0 100 4 2 2 0 000-4z',
+  vinyl: 'M12 2l3 2 7 15-10 3-10-3L9 4zM12 5l-2 2 2 3 2-3zM6.500 14l-1 2.500h13l-1-2.500z',
+  books: 'M3 3h8v18H3zM13 3h8v18h-8zM5 6h4v1.500H5zm0 4h4v1.500H5zM15 6h4v1.500h-4zm0 4h4v1.500h-4zm0 4h4v1.500h-4z',
+  idol: 'M7 2h10l3 5v15H4V7zM7 8h3v3H7zm7 0h3v3h-3zM10.500 4h3v2.500h-3zM7 15h10v3H7z',
+  compost: 'M5 8h14l-2 14H7zM4 5h16v2H4zM9 2h6v2H9zM9 11v8h1.500v-8zm4.500 0v8H15v-8z',
+  bell: 'M11 1h2v2c4 1 5 5 5 9l2 5H4l2-5c0-4 1-8 5-9zM9 18.500h6a3 3 0 01-6 0z',
+  vault: 'M7 7a5 5 0 110 10A5 5 0 017 7zm0 3a2 2 0 100 4 2 2 0 000-4zM12 10.500h11V16h-3v-2h-2v3h-3v-3h-3z',
+  quota: 'M4 2h16v20H4zM7 5h10v2H7zm0 4h6v2H7zm0 6l2-1.500 2.500 2.500 4.500-5 1.500 1.500L11.500 19z',
+}
