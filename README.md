@@ -55,6 +55,10 @@ If the last seed of a variety dies, it is extinct for that run. Copy the seed at
 
 `1`–`9` pick a seed, `C` compost, `H` or `Space` harvest, `L` ledger, `Esc` back.
 
+## Publishing to slade.ninja
+
+Every push to `main` on GitHub runs `.github/workflows/pages.yml`, which tests, builds and publishes the game to GitHub Pages. In the repo's **Settings > Pages**, the source must be **GitHub Actions** and the custom domain `slade.ninja`. Building on your own machine needs Node 22.12 or newer.
+
 ## How it is built
 
 TypeScript, Preact and Vite. All art and sound is generated in code, so there are no image or audio assets apart from the link preview card.
