@@ -49,12 +49,18 @@ export interface Relic {
   tier: 1 | 2 | 3
 }
 
-export type CampaignId = 'none' | 'beige' | 'uniform' | 'fries' | 'roads' | 'duster' | 'club' | 'coupon' | 'rebrand'
+export type CampaignId = 'none' | 'ban' | 'patent' | 'beige' | 'uniform' | 'fries' | 'roads' | 'duster' | 'club' | 'coupon' | 'rebrand'
 
 export type Hazard = 'blight' | 'tape' | null
 
+export type FarmId = 'terraces' | 'glacier' | 'flooded' | 'suburb'
+export type SoilId = 'spring' | 'shrine' | 'guano' | 'hive'
+export type ComboId = 'crop' | 'storage' | 'club' | 'bouquet' | 'disco' | 'echo' | 'bulls' | 'starter' | 'reunion'
+export type EvidenceId = 'label' | 'flower' | 'memo' | 'botanist' | 'fax' | 'chef' | 'seedlist'
+export type ClaimId = 'can' | 'family' | 'nobody' | 'taste' | 'choice' | 'ancient'
+
 export type StepKind =
-  | 'yield' | 'flavor' | 'mult' | 'death' | 'cash' | 'chuno' | 'again' | 'trample' | 'yam'
+  | 'yield' | 'flavor' | 'mult' | 'death' | 'cash' | 'chuno' | 'again' | 'trample' | 'yam' | 'combo'
 
 export interface Step {
   plot: number
@@ -64,6 +70,7 @@ export interface Step {
   links?: number[]
   relic?: RelicId
   trait?: TraitId
+  combo?: ComboId
   cause?: 'frost' | 'blight'
   /** True on the first step of a plot's trigger; the presentation advances its chime ladder here. */
   head?: boolean
@@ -81,6 +88,7 @@ export interface HarvestResult {
   deaths: { plot: number; cause: 'frost' | 'blight' }[]
   survivors: number[]
   perPlot: Record<number, number>
+  combos: ComboId[]
 }
 
 export type Phase =
@@ -94,6 +102,19 @@ export interface MarketState {
   billboardCost: number
   tasted: boolean
   divided: number
+  /** A second-hand piece of evidence, once the crate has turned up. */
+  tip: EvidenceId | null
+}
+
+/** What Chip's people saw you do last season. It decides what he does next. */
+export interface Habits {
+  traits: Partial<Record<TraitId, number>>
+  rows: [number, number, number]
+  links: number
+  composts: number
+  billboards: number
+  hybrids: number
+  over: number
 }
 
 export interface Payout {
@@ -105,7 +126,8 @@ export interface Payout {
 }
 
 export interface Run {
-  v: 1
+  v: 2
+  farm: FarmId
   rng: number
   season: number
   phase: Phase
@@ -128,7 +150,16 @@ export interface Run {
   tape: number[]
   relics: RelicId[]
   counters: { composted: number; deaths: number }
+  soils: (SoilId | null)[]
   campaign: CampaignId
+  banned: TraitId | null
+  /** Chip's covering note for this season's campaign. */
+  fax: string
+  habits: Habits
+  evidence: EvidenceId[]
+  claims: ClaimId[]
+  combosSeen: ComboId[]
+  heirloom: string | null
   usedCampaigns: CampaignId[]
   tasting: boolean
   hybrids: Record<string, Lineage>

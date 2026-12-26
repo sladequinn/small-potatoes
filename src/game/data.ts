@@ -1,4 +1,4 @@
-import type { CampaignId, Lineage, Relic, RelicId, TraitId } from './types.ts'
+import type { CampaignId, ComboId, FarmId, Lineage, Relic, RelicId, SoilId, TraitId } from './types.ts'
 
 export interface TraitInfo {
   name: string
@@ -27,7 +27,7 @@ export const TRAITS: Record<TraitId, TraitInfo> = {
     icon: 'M11 2h2v5l3-3 1.5 1.5L13 10v1h1l4.500-4.500L20 8l-3 3h5v2h-5l3 3-1.500 1.500L14 13h-1v1l4.500 4.500L16 20l-3-3v5h-2v-5l-3 3-1.500-1.500L11 14v-1h-1l-4.500 4.500L4 16l3-3H2v-2h5L4 8l1.500-1.500L10 11h1v-1L6.500 5.500 8 4l3 3z',
   },
   freezedry: {
-    name: 'Freeze-Drier', short: '×2 and 1 Chuño at the Freeze Line', text: 'At the Freeze Line it becomes Chuño: ×2 Flavor, and you bank 1 Chuño.',
+    name: 'Freeze-Drier', short: '×2 and 1 chuño at the Freeze Line', text: 'At the Freeze Line it freeze-dries into chuño: ×2 Flavor, and you bank 1 chuño to spend at the market.',
     adj: 'Bitter', noun: 'Mummy',
     icon: 'M5 3h14l-5 8v2l5 8H5l5-8v-2zM9 6l3 4 3-4z',
   },
@@ -62,7 +62,7 @@ export const TRAITS: Record<TraitId, TraitInfo> = {
     icon: 'M12 9a4 4 0 010-8 4 4 0 010 8zm3 3a4 4 0 118 0 4 4 0 01-8 0zm-3 3a4 4 0 110 8 4 4 0 010-8zm-3-3a4 4 0 11-8 0 4 4 0 018 0zm3-2a2 2 0 100 4 2 2 0 000-4z',
   },
   gourmet: {
-    name: 'Gourmet', short: 'Pays $1 when harvested', text: 'Pays $1 every time it is harvested. $2 on the Mid-Slope, where the restaurants are.',
+    name: 'Gourmet', short: 'Pays $1,000 when harvested', text: 'Pays $1,000 every time it is harvested. $2,000 on the Mid-Slope, where the restaurants are.',
     adj: 'Expensive', noun: 'Banker',
     icon: 'M10 1h4v3h5v4h-8v2h8v10h-5v3h-4v-3H5v-4h9v-2H5V4h5z',
   },
@@ -167,7 +167,7 @@ export const YAM: Lineage = base({
 export const RELICS: Record<RelicId, Relic> = {
   manure: { id: 'manure', name: 'Alpaca Manure', text: 'Every empty plot touching a harvested plant gives +12 Yield.', quip: 'Artisanal. Single-origin. Still warm.', price: 5, tier: 1 },
   glacial: { id: 'glacial', name: 'Glacial Runoff', text: 'Each Mid-Slope harvest also gives ×1.2 Flavor.', quip: 'Technically the glacier’s idea.', price: 7, tier: 2 },
-  salt: { id: 'salt', name: 'Ancestral Salt', text: 'Ends each harvest with ×0.1 more Flavor for every Chuño you hold.', quip: 'From Maras. Do not ask which Mara.', price: 6, tier: 2 },
+  salt: { id: 'salt', name: 'Ancestral Salt', text: 'Ends each harvest with ×0.1 more Flavor for every chuño you hold.', quip: 'From Maras. Do not ask which Mara.', price: 6, tier: 2 },
   cards: { id: 'cards', name: 'Grandmother’s Index Cards', text: 'Starts each harvest with +1 Flavor per lineage alive in your seed bag.', quip: 'Cross-referenced by grudge.', price: 5, tier: 1 },
   bees: { id: 'bees', name: 'Contraband Bumblebees', text: 'Cross-pollination counts double.', quip: 'They came in through the diplomatic pouch.', price: 6, tier: 1 },
   quipu: { id: 'quipu', name: 'Quipu of Debts', text: 'Every third plant harvested is harvested again.', quip: 'The knots say you owe a goat.', price: 7, tier: 2 },
@@ -177,7 +177,7 @@ export const RELICS: Record<RelicId, Relic> = {
   neonsign: { id: 'neonsign', name: 'Stolen Neon Sign', text: 'Neon Flesh also gives ×1.25 Flavor.', quip: 'It said VACANCY. It meant it.', price: 6, tier: 2 },
   vaccine: { id: 'vaccine', name: 'Expired Blight Vaccine', text: 'Blight can’t kill. Blighted plants give ×1.5 Flavor instead.', quip: 'What doesn’t kill you is legally distinct from medicine.', price: 6, tier: 2 },
   permit: { id: 'permit', name: 'Forged Monoculture Permit', text: 'Identical neighbours give each other +5 Flavor.', quip: 'Signed by “Mr. Government.”', price: 5, tier: 1 },
-  llama: { id: 'llama', name: 'Tax-Exempt Llama', text: '+$1 for every second plant harvested on the Valley Floor.', quip: 'Ordained in four provinces.', price: 5, tier: 1 },
+  llama: { id: 'llama', name: 'Tax-Exempt Llama', text: '+$1,000 for every second plant harvested on the Valley Floor.', quip: 'Ordained in four provinces.', price: 5, tier: 1 },
   blanket: { id: 'blanket', name: 'Great-Aunt’s Blanket', text: 'Nothing dies at the Freeze Line.', quip: 'Knitted from spite and vicuña.', price: 8, tier: 3 },
   charango: { id: 'charango', name: 'One-String Charango', text: 'Each plant gives +1 Flavor more than the plant before it.', quip: 'It’s the notes you can’t play.', price: 6, tier: 1 },
   vinyl: { id: 'vinyl', name: 'Billboard Vinyl Poncho', text: 'Ends each harvest with ×1 to ×2 Flavor: the lower Big Yam’s share, the higher.', quip: 'Waterproof. Smells of defeat.', price: 7, tier: 2 },
@@ -199,6 +199,8 @@ export interface Campaign {
 
 export const CAMPAIGNS: Record<CampaignId, Campaign> = {
   none: { id: 'none', title: 'BIG YAM™ IS LISTENING', slogan: 'Have you considered eating something beige?', effect: 'No interference this season. They haven’t noticed you yet.', offer: 'Act now! Supplies are infinite and identical.' },
+  ban: { id: 'ban', title: 'PRODUCT RECALL', slogan: 'We have received one complaint. It was from us.', effect: '', offer: 'Return it for a full refund of our feelings!' },
+  patent: { id: 'patent', title: 'WE PATENTED MIXING', slogan: 'If two potatoes love each other very much, that’s infringement.', effect: 'Hybrids lose Flavor to Big Yam just like ordinary potatoes this season.', offer: 'License your own seeds today!' },
   beige: { id: 'beige', title: 'BEIGE IS THE NEW BEIGE', slogan: 'Colour in food is a known cause of having opinions.', effect: 'Neon Flesh does nothing this season.', offer: 'Buy one Beige, get one Beige!' },
   uniform: { id: 'uniform', title: 'ORDINANCE 12B: UNIFORMITY', slogan: 'Two different potatoes were seen touching. Never again.', effect: 'Each plant cross-pollinates with one neighbour at most.', offer: 'Report a mingling tuber. Win a visor!' },
   fries: { id: 'fries', title: 'FREE FRY FRIDAYS™', slogan: 'It’s Friday every day, if you stop checking.', effect: 'The Market Quota is 20% higher this season.', offer: 'Limit 400 per child!' },
@@ -209,7 +211,6 @@ export const CAMPAIGNS: Record<CampaignId, Campaign> = {
   rebrand: { id: 'rebrand', title: 'THEY’RE ALL YAMS NOW', slogan: 'Sweet potato? There’s no such thing. There never was.', effect: 'You can’t compost seeds this season.', offer: 'Ask your grocer to stop asking!' },
 }
 
-export const ROW_SIZES = [3, 4, 5] as const
 export const PLOTS = 12
 export const SEASONS = 8
 
@@ -218,6 +219,68 @@ export const ZONES = [
   { alt: '3,500 m', name: 'Mid-Slope', rule: 'doubles Flavor', short: 'the culinary heartland' },
   { alt: '2,500 m', name: 'Valley Floor', rule: 'doubles Yield', short: 'warm, blighted, watched' },
 ] as const
+
+export interface Farm {
+  id: FarmId
+  name: string
+  pitch: string
+  rules: string[]
+  /** Plots per terrace, top to bottom. Always twelve in all. */
+  sizes: [number, number, number]
+  /** Sideways nudge per terrace, in plots, so equal rows still interlock. */
+  shift: [number, number, number]
+  freeze: number
+  valley: number
+  blight: boolean
+  share: number
+  cash: number
+  chuno: number
+  extra: string[]
+  billboard: number
+  quota: number
+}
+const farm = (f: Partial<Farm> & Pick<Farm, 'id' | 'name' | 'pitch' | 'rules' | 'sizes'>): Farm => ({
+  shift: [0, 0, 0], freeze: 1.5, valley: 2, blight: true, share: 20, cash: 4, chuno: 0, extra: [], billboard: 1, quota: 1, ...f,
+})
+export const FARMS: Record<FarmId, Farm> = {
+  terraces: farm({ id: 'terraces', name: 'The Old Terraces', pitch: 'Great-aunt Hilaria’s place. Crumbling, but in the right order.', rules: ['The classic mountain. A bit of everything.'], sizes: [3, 4, 5] }),
+  glacier: farm({ id: 'glacier', name: 'The Cold Shoulder', pitch: 'Mostly Freeze Line. The previous owner is still up there, technically.', rules: ['Five Freeze Line plots, each a gentler ×1.3', 'Starts with 2 extra Ajanhuiri and 2 chuño'], sizes: [5, 4, 3], freeze: 1.3, extra: ['ajanhuiri', 'ajanhuiri'], chuno: 2, quota: 1 }),
+  flooded: farm({ id: 'flooded', name: 'The Drowned Valley', pitch: 'The river took a field and left a lot of very good mud.', rules: ['Four Valley plots, but they triple Yield', 'Too wet for blight'], sizes: [3, 5, 4], valley: 3, blight: false, quota: 1 }),
+  suburb: farm({ id: 'suburb', name: 'The Cul-de-Sac', pitch: 'Big Yam built a housing estate around it. The billboards face your bedroom.', rules: ['Big Yam starts with 40% of the market', 'Billboards cost half as much to tear down', 'Starts with $4,000 extra'], sizes: [4, 4, 4], shift: [-0.25, 0.25, -0.25], share: 40, cash: 8, billboard: 0.5, quota: 1 }),
+}
+export const FARM_IDS = Object.keys(FARMS) as FarmId[]
+
+/** Altitude signs, with this farm's own numbers. */
+export function zones(id: FarmId) {
+  const f = FARMS[id]
+  return [
+    { ...ZONES[0], rule: `×${f.freeze} Flavor if it survives` },
+    ZONES[1],
+    { ...ZONES[2], rule: f.valley === 3 ? 'triples Yield' : 'doubles Yield' },
+  ]
+}
+
+export interface Soil { id: SoilId; name: string; text: string; icon: string; color: string }
+export const SOILS: Record<SoilId, Soil> = {
+  spring: { id: 'spring', name: 'Warm Spring', text: 'Whatever grows here is harvested twice.', color: '#a9c7d6', icon: 'M12 1c4 6 7 9 7 14a7 7 0 01-14 0c0-5 3-8 7-14zm-3 13a3.500 3.500 0 003 4v-2a2 2 0 01-1.500-2z' },
+  shrine: { id: 'shrine', name: 'Old Shrine', text: '×2 Flavor if it touches three or more different varieties.', color: '#dda253', icon: 'M9 2h6v4h3v4h3v12h-6v-6H9v6H3V10h3V6h3z' },
+  guano: { id: 'guano', name: 'Guano Patch', text: 'Every plant touching this plot gives +20 Yield.', color: '#eadfc4', icon: 'M4 21c-3-4 1-7 4-7-1-4 3-6 5-5 0-3 2-5 5-6-1 4 2 5 1 8 4 1 4 7 1 10z' },
+  hive: { id: 'hive', name: 'Beehive', text: 'Cross-pollination on this plot counts four times.', color: '#c8792b', icon: 'M8 3h8l2 3H6zM5 7h14v3H5zm-1 4h16v4H4zm1 5h14v3H5zm3 4h8v2H8zM10 12v2h4v-2z' },
+}
+
+/** Named pairs of traits. Put one next to the other and the pair pays once per harvest. */
+export interface Combo { id: ComboId; name: string; pair: [TraitId, TraitId]; text: string; quip: string; yield?: number; flavor?: number; mult?: number; cash?: number; chuno?: number }
+export const COMBOS: Combo[] = [
+  { id: 'crop', name: 'Healthy Crop', pair: ['yield', 'blight'], text: '+40 Yield', yield: 40, quip: 'The one combination a doctor would approve.' },
+  { id: 'storage', name: 'Cold Storage', pair: ['frost', 'freezedry'], text: '×1.3 Flavor', mult: 1.3, quip: 'Pre-Columbian. Still under warranty.' },
+  { id: 'club', name: 'Nightclub', pair: ['neon', 'floral'], text: '×1.3 Flavor', mult: 1.3, quip: 'There is a dress code. It is mud.' },
+  { id: 'bouquet', name: 'Edible Bouquet', pair: ['floral', 'gourmet'], text: '+5 Flavor and $1,000', flavor: 5, cash: 1, quip: 'Lima will pay for anything on a slate.' },
+  { id: 'disco', name: 'Grandmother’s Disco', pair: ['neon', 'ancestral'], text: '×1.5 Flavor', mult: 1.5, quip: 'She has asked you to turn it up.' },
+  { id: 'echo', name: 'Echo Chamber', pair: ['twin', 'mimic'], text: '×1.5 Flavor', mult: 1.5, quip: 'It agrees with itself, twice.' },
+  { id: 'bulls', name: 'Running of the Bulls', pair: ['stampede', 'yield'], text: '+80 Yield', yield: 80, quip: 'The council has asked for a form.' },
+  { id: 'starter', name: 'Chilled Starter', pair: ['gourmet', 'frost'], text: '+6 Flavor', flavor: 6, quip: 'Served on a rock. The rock is extra.' },
+  { id: 'reunion', name: 'Family Reunion', pair: ['ancestral', 'mimic'], text: '×1.4 Flavor', mult: 1.4, quip: 'By dessert, everyone knows everything.' },
+]
 
 export const STARTING_BAG = [
   'yungay', 'yungay', 'yungay', 'canchan', 'canchan', 'huayro', 'huayro', 'huayro',

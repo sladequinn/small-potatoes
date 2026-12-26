@@ -1,28 +1,32 @@
-import { PLOTS, ROW_SIZES } from './data.ts'
+import { COMBOS, FARMS, PLOTS } from './data.ts'
 import { lineage } from './lineage.ts'
-import type { CampaignId, HarvestResult, Hazard, RelicId, Step, TraitId } from './types.ts'
+import type { CampaignId, ComboId, FarmId, HarvestResult, Hazard, RelicId, SoilId, Step, TraitId } from './types.ts'
 
-export function rowOf(p: number) {
-  return p < 3 ? 0 : p < 7 ? 1 : 2
+interface Geometry { row: number[]; col: number[]; x: number[]; near: number[][]; order: number[] }
+
+/** Terraces interlock like bricks: a plot touches its row mates and whatever overlaps it above and below. */
+function survey(id: FarmId): Geometry {
+  const { sizes, shift } = FARMS[id]
+  const row = sizes.flatMap((n, r) => Array<number>(n).fill(r))
+  const col = sizes.flatMap((n) => Array.from({ length: n }, (_, c) => c))
+  const x = row.map((r, p) => col[p] - (sizes[r] - 1) / 2 + shift[r])
+  const near = row.map((r, p) => {
+    const touching = (dr: number, reach: number) => row.flatMap((r2, q) => (q !== p && r2 === r + dr && Math.abs(x[q] - x[p]) <= reach ? [q] : []))
+    return [...touching(0, 1.01), ...touching(-1, 0.76), ...touching(1, 0.76)]
+  })
+  // The harvest climbs: Valley first, summit last.
+  const order = [2, 1, 0].flatMap((r) => row.flatMap((r2, p) => (r2 === r ? [p] : [])))
+  return { row, col, x, near, order }
 }
-export function colOf(p: number) {
-  return p - (p < 3 ? 0 : p < 7 ? 3 : 7)
-}
-const at = (row: number, col: number) =>
-  row < 0 || row > 2 || col < 0 || col >= ROW_SIZES[row] ? -1 : [0, 3, 7][row] + col
-
-/** Terraces are 3, 4 and 5 wide and staggered, so a plot touches up to six others. */
-export const NEIGHBOURS: number[][] = Array.from({ length: PLOTS }, (_, p) => {
-  const r = rowOf(p)
-  const c = colOf(p)
-  return [at(r, c - 1), at(r, c + 1), at(r - 1, c - 1), at(r - 1, c), at(r + 1, c), at(r + 1, c + 1)].filter((n) => n >= 0)
-})
-
-/** The harvest climbs: Valley first, summit last. */
-export const HARVEST_ORDER = [7, 8, 9, 10, 11, 3, 4, 5, 6, 0, 1, 2]
+const surveys = Object.fromEntries((Object.keys(FARMS) as FarmId[]).map((id) => [id, survey(id)])) as Record<FarmId, Geometry>
+export const geometry = (farm: FarmId) => surveys[farm]
+export const plotsIn = (farm: FarmId, row: number) => Array.from({ length: PLOTS }, (_, p) => p).filter((p) => surveys[farm].row[p] === row)
 
 export interface HarvestContext {
+  farm: FarmId
   board: (string | null)[]
+  soils: (SoilId | null)[]
+  banned: TraitId | null
   hazards: Hazard[]
   relics: RelicId[]
   campaign: CampaignId
@@ -45,9 +49,10 @@ export function fateOf(ctx: HarvestContext, p: number): Fate {
   const id = ctx.board[p]
   if (!id) return 'alive'
   const traits = lineage(id).traits
-  const touching = (t: TraitId) => NEIGHBOURS[p].some((n) => ctx.board[n] && lineage(ctx.board[n]!).traits.includes(t))
+  const { row, near } = geometry(ctx.farm)
+  const touching = (t: TraitId) => near[p].some((n) => ctx.board[n] && lineage(ctx.board[n]!).traits.includes(t))
   const mimics = traits.includes('mimic')
-  if (rowOf(p) === 0 && !ctx.relics.includes('blanket')) {
+  if (row[p] === 0 && !ctx.relics.includes('blanket')) {
     const hardy = traits.includes('frost') || traits.includes('freezedry') || touching('frost') || (mimics && touching('freezedry'))
     if (!hardy) return 'frost'
   }
@@ -61,6 +66,9 @@ export function fateOf(ctx: HarvestContext, p: number): Fate {
 const round1 = (n: number) => Math.round(n * 100) / 100
 
 export function harvest(ctx: HarvestContext): HarvestResult {
+  const farm = FARMS[ctx.farm]
+  const { row: rows, near: NEIGHBOURS, order } = geometry(ctx.farm)
+  const rowOf = (p: number) => rows[p]
   const has = (r: RelicId) => ctx.relics.includes(r)
   const steps: Step[] = []
   const deaths: HarvestResult['deaths'] = []
@@ -94,7 +102,7 @@ export function harvest(ctx: HarvestContext): HarvestResult {
   }
 
   const fates = ctx.board.map((_, p) => fateOf(ctx, p))
-  const planted = HARVEST_ORDER.filter((p) => ctx.board[p])
+  const planted = order.filter((p) => ctx.board[p])
   const living = planted.filter((p) => fates[p] === 'alive' || fates[p] === 'blightboost')
   const isLiving = (p: number) => living.includes(p)
   const varieties = new Set(living.map((p) => ctx.board[p])).size
@@ -106,7 +114,7 @@ export function harvest(ctx: HarvestContext): HarvestResult {
         if (isLiving(n)) for (const t of lineage(ctx.board[n]!).traits) own.add(t)
       }
     }
-    if (ctx.campaign === 'beige') own.delete('neon')
+    if (ctx.banned) own.delete(ctx.banned)
     return own
   }
 
@@ -123,28 +131,30 @@ export function harvest(ctx: HarvestContext): HarvestResult {
     const l = lineage(ctx.board[p]!)
     const row = rowOf(p)
     const traits = traitsAt(p)
-    const heirloom = l.gen === 0
+    const dulled = l.gen === 0 || ctx.campaign === 'patent'
     const near = NEIGHBOURS[p].filter(isLiving)
     const different = near.filter((n) => ctx.board[n] !== l.id)
     const same = near.filter((n) => ctx.board[n] === l.id)
     head = true
     if (again) push({ plot: p, kind: 'again', amt: 0, label: again, relic })
 
-    addYield(p, l.yield * (row === 2 ? 2 : 1), row === 2 ? 'Valley Floor, doubled' : l.name)
+    addYield(p, l.yield * (row === 2 ? farm.valley : 1), row === 2 ? 'Valley Floor' : l.name)
     const midlike = row === 1 || has('altimeter')
-    const flavour = Math.round(l.flavor * (midlike ? 2 : 1) * (heirloom ? 1 - dullness(ctx.share) : 1))
+    const flavour = Math.round(l.flavor * (midlike ? 2 : 1) * (dulled ? 1 - dullness(ctx.share) : 1))
     addFlavor(p, flavour, midlike ? 'Mid-Slope, doubled' : l.name)
 
     let links = different.length
     if (ctx.campaign === 'uniform') links = Math.min(1, links)
     const usable = different.slice(0, links)
-    if (links) addFlavor(p, links * (has('bees') ? 2 : 1), 'Cross-pollination', { links: usable, relic: has('bees') ? 'bees' : undefined })
+    if (links) addFlavor(p, links * (has('bees') ? 2 : 1) * (ctx.soils[p] === 'hive' ? 4 : 1), 'Cross-pollination', { links: usable, relic: has('bees') ? 'bees' : undefined })
     if (has('permit') && same.length) addFlavor(p, same.length * 5, 'Monoculture Permit', { links: same, relic: 'permit' })
 
     if (traits.has('yield') && near.length) addYield(p, near.length * 10, 'High Yield', { links: near, trait: 'yield' })
     if (traits.has('blight') && row === 2) addYield(p, 15, 'Blight-Immune', { trait: 'blight' })
     if (traits.has('floral') && links) addFlavor(p, links * 2, 'Floozy', { links: usable, trait: 'floral' })
     if (traits.has('neon') && links) addFlavor(p, links * 3, 'Neon Flesh', { links: usable, trait: 'neon' })
+    const guano = NEIGHBOURS[p].filter((n) => ctx.soils[n] === 'guano').length
+    if (guano) addYield(p, guano * 20, 'Guano Patch')
     if (has('manure')) {
       const empty = NEIGHBOURS[p].filter((n) => !ctx.board[n]).length
       addYield(p, empty * 12, 'Alpaca Manure', { relic: 'manure' })
@@ -161,9 +171,10 @@ export function harvest(ctx: HarvestContext): HarvestResult {
         multiply(p, 2, 'Freeze-dried', { trait: 'freezedry' })
         chuno++
         push({ plot: p, kind: 'chuno', amt: 1, label: 'Chuño', trait: 'freezedry' })
-      } else multiply(p, 1.5, 'Freeze Line')
+      } else multiply(p, farm.freeze, 'Freeze Line')
     }
     if (row === 1 && has('glacial')) multiply(p, 1.2, 'Glacial Runoff', { relic: 'glacial' })
+    if (ctx.soils[p] === 'shrine' && new Set(different.map((n) => ctx.board[n])).size >= 3) multiply(p, 2, 'Old Shrine')
     if (fates[p] === 'blightboost') multiply(p, 1.5, 'Expired Vaccine', { relic: 'vaccine' })
     if (traits.has('neon') && has('neonsign')) multiply(p, 1.25, 'Stolen Neon Sign', { relic: 'neonsign' })
     if (traits.has('ancestral')) multiply(p, 1 + varieties * 0.1, 'Ancestral', { trait: 'ancestral' })
@@ -172,6 +183,28 @@ export function harvest(ctx: HarvestContext): HarvestResult {
       const right = p + 1
       if (NEIGHBOURS[p].includes(right) && rowOf(right) === row && isLiving(right) && ctx.board[right] !== 'yam') trampled.add(right)
     }
+  }
+
+  const done: number[] = []
+  const combos: ComboId[] = []
+  /** Pairs close when their second half is harvested, so late, high plots cash them in. */
+  const pairUp = (p: number) => {
+    const mine = traitsAt(p)
+    for (const c of COMBOS) {
+      if (combos.includes(c.id)) continue
+      const other = done.find((q) => NEIGHBOURS[p].includes(q) && c.pair.some((t, i) => mine.has(t) && traitsAt(q).has(c.pair[1 - i])))
+      if (other === undefined) continue
+      combos.push(c.id)
+      push({ plot: p, kind: 'combo', amt: 0, label: c.name, combo: c.id, links: [other] })
+      if (c.yield) addYield(p, c.yield, c.name)
+      if (c.flavor) addFlavor(p, c.flavor, c.name)
+      if (c.mult) multiply(p, c.mult, c.name)
+      if (c.cash) {
+        cash += c.cash
+        push({ plot: p, kind: 'cash', amt: c.cash, label: c.name })
+      }
+    }
+    done.push(p)
   }
 
   for (const p of planted) {
@@ -193,11 +226,13 @@ export function harvest(ctx: HarvestContext): HarvestResult {
       continue
     }
     trigger(p, null)
+    pairUp(p)
     count++
     if (rowOf(p) === 2 && has('llama') && ++valley % 2 === 0) {
       cash++
       push({ plot: p, kind: 'cash', amt: 1, label: 'Tax-Exempt Llama', relic: 'llama' })
     }
+    if (ctx.soils[p] === 'spring') trigger(p, 'Warm Spring')
     if (traitsAt(p).has('twin')) trigger(p, 'Twin-Eyed')
     if (has('idol') && lineage(ctx.board[p]!).gen > 0) trigger(p, 'Many-Eyed Idol', 'idol')
     if (has('quipu') && count % 3 === 0) trigger(p, 'Quipu of Debts', 'quipu')
@@ -220,5 +255,5 @@ export function harvest(ctx: HarvestContext): HarvestResult {
     if (ctx.tasting) end(1.5, 'Midnight Tasting Menu')
   }
 
-  return { steps, yield: Y, flavor: F, score: Math.round(Y * F), cash, chuno, deaths, survivors, perPlot }
+  return { steps, yield: Y, flavor: F, score: Math.round(Y * F), cash, chuno, deaths, survivors, perPlot, combos }
 }

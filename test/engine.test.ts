@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { PLOTS } from '../src/game/data.ts'
-import { harvest, NEIGHBOURS, type HarvestContext } from '../src/game/engine.ts'
+import { FARM_IDS } from '../src/game/data.ts'
+import { geometry, harvest, plotsIn, type HarvestContext } from '../src/game/engine.ts'
+import { answers, CLAIMS, CLAIM_IDS, EVIDENCE_IDS } from '../src/game/evidence.ts'
+import type { ClaimId, Run } from '../src/game/types.ts'
 import { crossbreed, lineage } from '../src/game/lineage.ts'
 import * as R from '../src/game/run.ts'
 
 const ctx = (plants: Record<number, string>, x: Partial<HarvestContext> = {}): HarvestContext => ({
+  farm: 'terraces', soils: Array(PLOTS).fill(null), banned: null,
   board: Array.from({ length: PLOTS }, (_, i) => plants[i] ?? null),
   hazards: Array(PLOTS).fill(null), relics: [], campaign: 'none', share: 0, tasting: false,
   chuno: 0, composted: 0, deaths: 0, livingLineages: 5, ...x,
@@ -12,7 +16,19 @@ const ctx = (plants: Record<number, string>, x: Partial<HarvestContext> = {}): H
 
 describe('terraces', () => {
   it('has symmetric adjacency', () => {
-    NEIGHBOURS.forEach((ns, p) => ns.forEach((n) => expect(NEIGHBOURS[n]).toContain(p)))
+    for (const f of FARM_IDS) {
+      const { near } = geometry(f)
+      near.forEach((ns, p) => ns.forEach((n) => expect(near[n]).toContain(p)))
+    }
+  })
+  it('gives every farm twelve plots and somewhere to hide a sweet potato', () => {
+    for (const f of FARM_IDS) {
+      expect(geometry(f).order).toHaveLength(PLOTS)
+      expect(plotsIn(f, 2).filter((p) => geometry(f).near[p].length >= R.YAM_COVER).length).toBeGreaterThan(1)
+    }
+  })
+  it('keeps the classic brickwork on the first farm', () => {
+    expect([...geometry('terraces').near[4]].sort((a, b) => a - b)).toEqual([0, 1, 3, 5, 8, 9])
   })
   it('doubles Yield in the valley and Flavor mid-slope', () => {
     expect(harvest(ctx({ 7: 'yungay' }))).toMatchObject({ yield: 52, flavor: 2 })
@@ -48,6 +64,22 @@ describe('synergies', () => {
   it('gossip copies its neighbours', () => {
     const r = harvest(ctx({ 4: 'waqachi', 5: 'pumamaki' }))
     expect(r.steps.filter((s) => s.kind === 'again')).toHaveLength(2)
+  })
+  it('pays a named pair once per harvest, however many copies touch', () => {
+    const r = harvest(ctx({ 7: 'yungay', 8: 'canchan', 9: 'yungay', 10: 'canchan' }))
+    expect(r.combos).toEqual(['crop'])
+    expect(r.steps.filter((s) => s.kind === 'combo')).toHaveLength(1)
+  })
+  it('gives special plots their effects', () => {
+    const soils = (p: number, id: string) => ({ soils: Array.from({ length: PLOTS }, (_, i) => (i === p ? id : null)) as HarvestContext['soils'] })
+    expect(harvest(ctx({ 7: 'canchan' }, soils(7, 'spring'))).yield).toBe(harvest(ctx({ 7: 'canchan' })).yield * 2)
+    expect(harvest(ctx({ 8: 'canchan' }, soils(7, 'guano'))).yield).toBe(harvest(ctx({ 8: 'canchan' })).yield + 20)
+    const ring = { 4: 'tumbay', 3: 'yungay', 5: 'canchan', 8: 'huayro' }
+    expect(harvest(ctx(ring, soils(4, 'shrine'))).steps.some((s) => s.label === 'Old Shrine')).toBe(true)
+    expect(harvest(ctx({ 4: 'tumbay', 3: 'yungay', 5: 'yungay', 8: 'yungay' }, soils(4, 'shrine'))).steps.some((s) => s.label === 'Old Shrine')).toBe(false)
+  })
+  it('silences a recalled trait', () => {
+    expect(harvest(ctx({ 4: 'yanapina', 5: 'huayro' }, { banned: 'neon' })).steps.some((s) => s.trait === 'neon')).toBe(false)
   })
   it('final step totals match the returned score', () => {
     const r = harvest(ctx({ 0: 'ruki', 1: 'ajanhuiri', 3: 'yanapina', 4: 'huayro', 8: 'yungay' }, { relics: ['books', 'chaski', 'salt'] }))
@@ -107,5 +139,47 @@ describe('run', () => {
     const run = field()
     const copy = JSON.parse(JSON.stringify(run))
     expect(R.forecast(copy)).toEqual(R.forecast(run))
+  })
+  it('lets each farm grow a sweet potato and start a season', () => {
+    for (const f of FARM_IDS) {
+      const run = R.newRun(11, f)
+      R.afterCampaign(run)
+      expect(run.hand).toHaveLength(R.HAND_SIZE)
+      R.closeSeason(run)
+      R.openMarket(run)
+      R.startSeason(run)
+      expect(run.soils.filter(Boolean)).toHaveLength(2)
+    }
+  })
+  it('upgrades a farm saved by the first version', () => {
+    const old = JSON.parse(JSON.stringify(field()))
+    for (const k of ['farm', 'soils', 'banned', 'fax', 'habits', 'evidence', 'claims', 'combosSeen', 'heirloom']) delete old[k]
+    old.v = 1
+    const run = R.migrate(old as Run)
+    expect(run.claims).toHaveLength(3)
+    expect(R.forecast(run).score).toBe(0)
+  })
+  it('hands an heirloom to the next farm in its opening hand', () => {
+    const l = crossbreed('leona', 'yungay')
+    const run = R.newRun(5, 'terraces', l)
+    R.afterCampaign(run)
+    expect(run.hand.map((u) => run.seeds[u])).toContain(l.id)
+  })
+})
+
+describe('Chip', () => {
+  it('goes after what you leaned on', () => {
+    let hits = 0
+    for (let seed = 1; seed <= 60; seed++) {
+      const run = R.newRun(seed)
+      run.habits.traits = { gourmet: 12 }
+      R.startSeason(run)
+      if (run.campaign === 'ban' && run.banned === 'gourmet') hits++
+    }
+    expect(hits).toBeGreaterThan(30)
+  })
+  it('can always be answered by two different finds', () => {
+    for (const c of CLAIM_IDS) expect(answers(c as ClaimId, EVIDENCE_IDS)).toHaveLength(2)
+    expect(Object.values(CLAIMS).every((c) => c.slide)).toBe(true)
   })
 })

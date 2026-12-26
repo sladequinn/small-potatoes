@@ -1,8 +1,10 @@
-import { CAMPAIGNS, FIRST_HAND, PLOTS, RELICS, SEASONS, STARTING_BAG, VARIETIES } from './data.ts'
-import { harvest, NEIGHBOURS, rowOf, type HarvestContext } from './engine.ts'
+import { freshHabits, retaliate } from './chip.ts'
+import { FARMS, FIRST_HAND, PLOTS, RELICS, SEASONS, SOILS, STARTING_BAG, VARIETIES } from './data.ts'
+import { geometry, harvest, plotsIn, type HarvestContext } from './engine.ts'
+import { answers, CLAIM_IDS, EVIDENCE_IDS } from './evidence.ts'
 import { crossbreed, lineage, register } from './lineage.ts'
 import { stepRng } from './rng.ts'
-import type { CampaignId, HarvestResult, Hazard, Lineage, RelicId, Run } from './types.ts'
+import type { EvidenceId, FarmId, HarvestResult, Hazard, Lineage, RelicId, Run, SoilId } from './types.ts'
 
 export const MAX_RELICS = 5
 export const HAND_SIZE = 7
@@ -13,8 +15,9 @@ export const YAM_COVER = 3
 export const HEAT_LIMIT = 3
 /** The crate turns up in the interlude after this season. */
 export const CRATE_SEASON = 4
+export const EVIDENCE_PRICE = 5
 
-const QUOTAS = [45000, 75000, 120000, 210000, 400000, 750000, 1400000, 2600000]
+const QUOTAS = [55000, 100000, 170000, 320000, 640000, 1200000, 2300000, 4500000]
 
 export function rand(run: Run) {
   const [v, n] = stepRng(run.rng)
@@ -34,23 +37,48 @@ export function quotaFor(run: Run, season = run.season) {
   let q = season <= QUOTAS.length ? QUOTAS[season - 1] : QUOTAS[7] * Math.pow(2.6, season - 8) * (1 + (season - 8) * 0.25)
   if (run.campaign === 'fries' && season === run.season) q *= 1.2
   if (run.relics.includes('quota')) q *= 0.85
+  q *= FARMS[run.farm].quota
   const mag = Math.pow(10, Math.max(1, Math.floor(Math.log10(q)) - 1))
   return Math.round(q / mag) * mag
 }
 
-export function newRun(seed: number): Run {
+export function newRun(seed: number, farm: FarmId = 'terraces', heirloom: Lineage | null = null): Run {
+  const f = FARMS[farm]
   const run: Run = {
-    v: 1, rng: seed | 0, season: 0, phase: 'campaign', quota: 0, score: 0, best: 0,
-    harvestsLeft: HARVESTS, compostsLeft: COMPOSTS, cash: 4, chuno: 0, share: 20, heat: 0,
+    v: 2, farm, soils: Array(PLOTS).fill(null), banned: null, fax: '', habits: freshHabits(), evidence: [], claims: [], combosSeen: [], heirloom: heirloom?.id ?? null, rng: seed | 0, season: 0, phase: 'campaign', quota: 0, score: 0, best: 0,
+    harvestsLeft: HARVESTS, compostsLeft: COMPOSTS, cash: f.cash, chuno: f.chuno, share: f.share, heat: 0,
     seeds: {}, nextUid: 1, draw: [], hand: [], discard: [], board: Array(PLOTS).fill(null),
     hazards: Array(PLOTS).fill(null), tape: [], relics: [], counters: { composted: 0, deaths: 0 },
     campaign: 'none', usedCampaigns: [], tasting: false, hybrids: {}, extinct: [], discoveredThisRun: [],
     market: null, payout: null, yam: { status: 'none', uid: 0, growth: 0, offered: 0 },
     lastHarvest: 0, lossReason: null, won: false, survived: false, tutorial: 0, harvestCount: 0,
   }
-  for (const l of STARTING_BAG) addSeed(run, l)
+  for (const l of [...STARTING_BAG, ...f.extra]) addSeed(run, l)
+  if (heirloom) {
+    register(heirloom)
+    run.hybrids[heirloom.id] = heirloom
+    addSeed(run, heirloom.id)
+  }
+  run.claims = shuffle(run, [...CLAIM_IDS]).slice(0, 3)
   startSeason(run)
   return run
+}
+
+/** Farms saved before Chip took an interest are missing his paperwork. */
+export function migrate(run: Run): Run {
+  if ((run as { v: number }).v === 1) {
+    Object.assign(run, { v: 2, farm: 'terraces', soils: Array(PLOTS).fill(null), banned: run.campaign === 'beige' ? 'neon' : null, fax: '', habits: freshHabits(), evidence: [], claims: [], combosSeen: [], heirloom: null })
+    run.claims = shuffle(run, [...CLAIM_IDS]).slice(0, 3)
+    if (run.market) run.market.tip = null
+    if (run.yam.growth > 0) run.evidence.push('flower')
+  }
+  return run
+}
+
+export function give(run: Run, id: EvidenceId) {
+  if (run.evidence.includes(id)) return false
+  run.evidence.push(id)
+  return true
 }
 
 export function addSeed(run: Run, lin: string) {
@@ -78,19 +106,19 @@ export function startSeason(run: Run) {
   run.tape = []
   run.payout = null
   run.market = null
-  if (run.season === 1 || run.won) run.campaign = 'none'
-  else {
-    let pool = (Object.keys(CAMPAIGNS) as CampaignId[]).filter((c) => c !== 'none' && !run.usedCampaigns.includes(c))
-    if (!pool.length) {
-      run.usedCampaigns = []
-      pool = (Object.keys(CAMPAIGNS) as CampaignId[]).filter((c) => c !== 'none')
-    }
-    run.campaign = pool[int(run, pool.length)]
-    run.usedCampaigns.push(run.campaign)
+  run.campaign = 'none'
+  run.banned = null
+  run.fax = ''
+  if (run.season > 1 && !run.won) {
+    const move = retaliate(run, () => rand(run))
+    run.campaign = move.id
+    run.banned = move.banned
+    run.fax = move.fax
+    run.usedCampaigns.push(move.id)
   }
+  run.habits = freshHabits()
   if (!run.won && run.season > 1) run.share = Math.min(100, run.share + 7 + Math.floor(run.season / 2) + (run.campaign === 'coupon' ? 8 : 0))
   if (run.campaign === 'rebrand') run.compostsLeft = 0
-  if (run.campaign === 'roads') run.tape.push(...shuffle(run, [3, 4, 5, 6]).slice(0, 2))
   run.quota = quotaFor(run)
   // A sweet potato stays in the ground between harvests and seasons.
   run.draw = []
@@ -100,6 +128,17 @@ export function startSeason(run: Run) {
   const yamUid = grounded >= 0 ? run.board[grounded] : null
   run.board = Array(PLOTS).fill(null)
   if (grounded >= 0) run.board[grounded] = yamUid
+  if (run.campaign === 'roads') {
+    // Never pave the plots hiding a planted sweet potato: that would be a loss with no play in it.
+    const spare = plotsIn(run.farm, 1).filter((p) => grounded < 0 || !geometry(run.farm).near[grounded].includes(p))
+    run.tape.push(...shuffle(run, spare).slice(0, 2))
+  }
+  run.soils = Array(PLOTS).fill(null)
+  if (run.season > 1) {
+    const kinds = shuffle(run, Object.keys(SOILS) as SoilId[])
+    const spots = shuffle(run, Array.from({ length: PLOTS }, (_, p) => p).filter((p) => !run.tape.includes(p) && run.board[p] === null))
+    for (let i = 0; i < (run.season >= 5 ? 3 : 2); i++) run.soils[spots[i]] = kinds[i]
+  }
   run.draw = shuffle(run, Object.keys(run.seeds).map(Number).filter((u) => run.seeds[u] !== 'yam'))
   if (run.share >= 100 && !run.won) {
     run.phase = 'gameover'
@@ -118,7 +157,7 @@ export type InspectorChoice = 'papers' | 'alpaca' | 'comply'
 export function resolveInspector(run: Run, c: InspectorChoice): string {
   run.heat = 0
   const tapeValley = (n: number) => {
-    const free = shuffle(run, [7, 8, 9, 10, 11].filter((p) => run.board[p] === null))
+    const free = shuffle(run, plotsIn(run.farm, 2).filter((p) => run.board[p] === null))
     run.tape.push(...free.slice(0, n))
   }
   if (c === 'papers') {
@@ -138,7 +177,8 @@ export function deal(run: Run) {
   run.phase = 'field'
   const size = HAND_SIZE - (run.campaign === 'club' ? 1 : 0)
   if (run.season === 1 && run.harvestCount === 0) {
-    for (const want of FIRST_HAND) {
+    const wanted = run.heirloom ? [run.heirloom, ...FIRST_HAND.filter((x) => x !== 'canchan')] : FIRST_HAND
+    for (const want of wanted) {
       const i = run.draw.findIndex((u) => run.seeds[u] === want)
       if (i >= 0) run.hand.push(...run.draw.splice(i, 1))
     }
@@ -152,8 +192,8 @@ export function deal(run: Run) {
 
   run.hazards = Array(PLOTS).fill(null) as Hazard[]
   for (const p of run.tape) run.hazards[p] = 'tape'
-  const n = run.season === 1 ? 0 : run.campaign === 'duster' ? 3 : run.season >= 5 ? 2 : 1
-  const spots = shuffle(run, [7, 8, 9, 10, 11].filter((p) => run.hazards[p] === null && run.board[p] === null))
+  const n = run.season === 1 || !FARMS[run.farm].blight ? 0 : run.campaign === 'duster' ? 3 : run.season >= 5 ? 2 : 1
+  const spots = shuffle(run, plotsIn(run.farm, 2).filter((p) => run.hazards[p] === null && run.board[p] === null && !run.soils[p]))
   for (const p of spots.slice(0, n)) run.hazards[p] = 'blight'
 }
 
@@ -168,7 +208,7 @@ function drawOne(run: Run): number | null {
 export function canPlant(run: Run, uid: number, p: number) {
   if (run.hazards[p] === 'tape') return false
   if (run.board[p] !== null && run.seeds[run.board[p]!] === 'yam') return false
-  if (run.seeds[uid] === 'yam') return rowOf(p) === 2
+  if (run.seeds[uid] === 'yam') return geometry(run.farm).row[p] === 2
   return true
 }
 
@@ -201,6 +241,7 @@ export function compost(run: Run, uid: number) {
   if (i < 0) return null
   run.compostsLeft--
   run.counters.composted++
+  run.habits.composts++
   const next = drawOne(run)
   run.discard.push(uid)
   if (next === null) run.hand.splice(i, 1)
@@ -210,6 +251,7 @@ export function compost(run: Run, uid: number) {
 
 export function context(run: Run, board: (number | null)[] = run.board): HarvestContext {
   return {
+    farm: run.farm, soils: run.soils, banned: run.banned,
     board: board.map((u) => (u === null ? null : run.seeds[u])),
     hazards: run.hazards, relics: run.relics, campaign: run.campaign, share: run.share,
     tasting: run.tasting, chuno: run.chuno, composted: run.counters.composted,
@@ -234,20 +276,21 @@ export function yamCover(run: Run, board = run.board) {
   if (p < 0) return 0
   const ctx = context(run, board)
   const dead = new Set(harvest(ctx).deaths.map((d) => d.plot))
-  return NEIGHBOURS[p].filter((n) => board[n] !== null && !dead.has(n)).length
+  return geometry(run.farm).near[p].filter((n) => board[n] !== null && !dead.has(n)).length
 }
 
 export interface Aftermath {
   extinct: string[]
   hybrid: { lin: Lineage; isNew: boolean; plots: [number, number] } | null
   yam: 'grew' | 'proof' | 'confiscated' | null
+  evidence: EvidenceId[]
   cleared: boolean
   failed: boolean
 }
 
 /** Apply a harvest: score, casualties, hybrids and the sweet potato. */
 export function commitHarvest(run: Run, r: HarvestResult): Aftermath {
-  const out: Aftermath = { extinct: [], hybrid: null, yam: null, cleared: false, failed: false }
+  const out: Aftermath = { extinct: [], hybrid: null, yam: null, evidence: [], cleared: false, failed: false }
   const cover = yamCover(run)
   run.harvestCount++
   run.harvestsLeft--
@@ -257,7 +300,17 @@ export function commitHarvest(run: Run, r: HarvestResult): Aftermath {
   run.cash += r.cash
   run.chuno += r.chuno
 
+  for (const p of r.survivors) {
+    const lin = linOf(run, run.board[p]!)
+    run.habits.rows[geometry(run.farm).row[p] as 0 | 1 | 2]++
+    for (const t of lin.traits) run.habits.traits[t] = (run.habits.traits[t] ?? 0) + 1
+    run.habits.links += geometry(run.farm).near[p].filter((n) => n > p && r.survivors.includes(n) && linOf(run, run.board[n]!).id !== lin.id).length
+  }
+  for (const c of r.combos) if (!run.combosSeen.includes(c)) run.combosSeen.push(c)
+
   out.hybrid = breed(run, r)
+  if (out.hybrid) run.habits.hybrids++
+  if (run.discoveredThisRun.length >= 3 && give(run, 'botanist')) out.evidence.push('botanist')
 
   for (const d of r.deaths) {
     const uid = run.board[d.plot]!
@@ -283,6 +336,7 @@ export function commitHarvest(run: Run, r: HarvestResult): Aftermath {
         run.yam.status = 'ground'
         run.yam.growth++
         out.yam = 'grew'
+        if (give(run, 'flower')) out.evidence.push('flower')
         if (run.yam.growth >= YAM_GROWTH) {
           run.yam.status = 'proof'
           out.yam = 'proof'
@@ -321,7 +375,7 @@ function breed(run: Run, r: HarvestResult): Aftermath['hybrid'] {
   const alive = new Set(r.survivors)
   const pairs: { a: number; b: number; w: number }[] = []
   for (const p of alive) {
-    for (const n of NEIGHBOURS[p]) {
+    for (const n of geometry(run.farm).near[p]) {
       if (n < p || !alive.has(n)) continue
       const la = linOf(run, run.board[p]!)
       const lb = linOf(run, run.board[n]!)
@@ -344,7 +398,8 @@ function breed(run: Run, r: HarvestResult): Aftermath['hybrid'] {
   return { lin, isNew, plots: [hit.a, hit.b] }
 }
 
-export function closeSeason(run: Run) {
+/** Settle up. Returns any evidence the season turned up. */
+export function closeSeason(run: Run): EvidenceId[] {
   const interest = Math.min(5, Math.floor(run.cash / 5))
   const over = run.score / run.quota
   const shareDrop = run.won ? 0 : Math.min(run.share, over >= 5 ? 8 : over >= 2 ? 4 : 0)
@@ -354,7 +409,12 @@ export function closeSeason(run: Run) {
   run.cash += run.payout.total
   run.share -= shareDrop
   run.tasting = false
+  run.habits.over = over
   run.phase = 'payout'
+  const found: EvidenceId[] = []
+  if (over >= 2 && give(run, 'fax')) found.push('fax')
+  if (livingLineages(run) >= 9 && give(run, 'seedlist')) found.push('seedlist')
+  return found
 }
 
 /** What comes after the payout slip: the crate, the Expo, the ending, or the market. */
@@ -382,7 +442,9 @@ export function takeCrate(run: Run) {
 }
 
 export function openMarket(run: Run) {
-  run.market = { relics: [], seeds: [], rerollCost: 2, billboardCost: 2, tasted: false, divided: 0 }
+  run.market = { relics: [], seeds: [], rerollCost: 2, billboardCost: 2, tasted: false, divided: 0, tip: null }
+  const missing = EVIDENCE_IDS.filter((e) => e !== 'flower' && !run.evidence.includes(e))
+  if (run.yam.offered && !run.won && missing.length) run.market.tip = missing[int(run, missing.length)]
   stock(run)
   run.phase = 'market'
 }
@@ -446,12 +508,16 @@ export function buySeeds(run: Run, i: number) {
   return s.lin
 }
 
+export const billboardPrice = (run: Run, pay: 'chuno' | 'cash') =>
+  Math.ceil(run.market!.billboardCost * (pay === 'cash' ? 2 : 1) * FARMS[run.farm].billboard)
+export const BILLBOARD_SHARE = 12
 export function tearBillboard(run: Run, pay: 'chuno' | 'cash') {
   const m = run.market!
-  const cost = pay === 'chuno' ? m.billboardCost : m.billboardCost * 2
+  const cost = billboardPrice(run, pay)
   if (run[pay] < cost || run.share <= 0) return false
   run[pay] -= cost
-  run.share = Math.max(0, run.share - 12)
+  run.share = Math.max(0, run.share - BILLBOARD_SHARE)
+  run.habits.billboards++
   run.heat++
   m.billboardCost++
   return true
@@ -470,6 +536,15 @@ export function forgePapers(run: Run) {
   run.cash -= 3
   run.heat = Math.max(0, run.heat - 2)
   return true
+}
+export function buyTip(run: Run) {
+  const m = run.market!
+  if (!m.tip || run.cash < EVIDENCE_PRICE) return null
+  run.cash -= EVIDENCE_PRICE
+  const id = m.tip
+  m.tip = null
+  give(run, id)
+  return id
 }
 export const divideCost = (run: Run) => 3 + run.market!.divided * 2
 export function divide(run: Run, lin: string) {
@@ -508,3 +583,4 @@ export function loseExpo(run: Run) {
   run.share = Math.min(95, run.share + 6)
   openMarket(run)
 }
+export const answerable = (run: Run) => run.claims.filter((c) => answers(c, run.evidence).length).length
