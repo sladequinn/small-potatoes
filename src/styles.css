@@ -404,7 +404,7 @@ a.btn { text-decoration: none; display: inline-grid; place-items: center; }
   .info { padding: 16px 18px; } .info h2 { font-size: 27px; } .info header { gap: 10px; padding-right: 70px; } .info > .stamp { font-size: 21px; } .info-icon svg { width: 34px; height: 34px; } .info-what { font-size: 17px; } .info dd, .info-now { font-size: 16px; }
   .evidence-card { grid-template-columns: 1fr; gap: 12px; padding: 18px; } .evidence-card > .ticon { justify-self: start; padding: 9px; } .evidence-card > .ticon svg { width: 46px; height: 46px; } .evidence-card h2 { font-size: 27px; } .evidence-card p:not(.kicker) { font-size: 17px; } .evidence-card .btn { width: 100%; }
   .farms { grid-template-columns: 1fr; gap: 12px; } .farm { grid-template-columns: 104px 1fr; gap: 12px; padding: 12px; } .farm-body b { font-size: 21px; } .farm-body em { font-size: 15px; } .farm-rules > span { font-size: 15.5px; }
-  .poster img, .printing { height: auto; width: min(100%, 60dvh); } .heirs { max-height: none; }
+  .poster img, .printing { height: auto; width: min(92vw, 60dvh); } .heirs { max-height: none; }
 }
 /* Phone browsers keep a third of the screen for themselves. */
 @media (max-width: 899px) and (max-height: 720px) and (orientation: portrait) {
