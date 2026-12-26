@@ -1,0 +1,13 @@
+{
+  "name": "Small Potatoes",
+  "short_name": "Potatoes",
+  "description": "Grow potatoes with names. Ruin a corporation that calls everything a yam.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#120f12",
+  "theme_color": "#120f12",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
