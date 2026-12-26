@@ -1,6 +1,7 @@
-import { ROW_SIZES, ZONES } from '../game/data.ts'
-import { colOf, rowOf } from '../game/engine.ts'
+import { FARMS, zones } from '../game/data.ts'
+import { geometry } from '../game/engine.ts'
 import { maker } from '../game/rng.ts'
+import type { FarmId } from '../game/types.ts'
 import { C, canvas, carvedOutline, gouge, halftone, shade, speckle, trace, type Ctx, type Pt } from './ink.ts'
 
 export interface Rect { x: number; y: number; w: number; h: number }
@@ -13,25 +14,31 @@ export interface Layout {
   pw: number
   rowH: number
   field: Rect
+  farm: FarmId
+  /** Half-width of each terrace wall. */
+  half: number[]
   plots: { x: number; top: number; soil: number; w: number; plant: number }[]
 }
 
-export function layoutFor(W: number, H: number, dpr: number, field: Rect): Layout {
+export function layoutFor(W: number, H: number, dpr: number, field: Rect, farm: FarmId): Layout {
+  const geo = geometry(farm)
   const pw = Math.min(field.w / 5.25, 186, (field.h / 3) * 0.86)
   const rowH = Math.min(field.h / 3, pw * 1.95)
   const cx = field.x + field.w / 2
   const y0 = field.y + (field.h - rowH * 3)
   const plots = Array.from({ length: 12 }, (_, p) => {
-    const row = rowOf(p)
+    const row = geo.row[p]
     return {
-      x: cx + (colOf(p) - (ROW_SIZES[row] - 1) / 2) * pw,
+      x: cx + geo.x[p] * pw,
       top: y0 + row * rowH + rowH * 0.47,
       soil: rowH * 0.35,
       w: pw * 0.9,
       plant: rowH * 0.45,
     }
   })
-  return { W, H, dpr, cx, pw, rowH, field, plots }
+  const { sizes, shift } = FARMS[farm]
+  const half = sizes.map((n, r) => (r === 2 ? Math.max(3.4, n / 2 + 0.6) : n / 2 + 0.47 + Math.abs(shift[r])) * pw)
+  return { W, H, dpr, cx, pw, rowH, field, farm, half, plots }
 }
 
 function ridge(r: () => number, W: number, y: number, amp: number, n: number): Pt[] {
@@ -205,12 +212,13 @@ export function bakeMountain(L: Layout): { sky: HTMLCanvasElement; land: HTMLCan
 
   // The farm's own mountain.
   g = landCtx
-  const hw = [1.98, 2.46, 3.4].map((k) => k * pw)
+  const hw = L.half
+  const rowOf = (p: number) => geometry(L.farm).row[p]
   const ledge = [0, 1, 2].map((row) => y0 + row * rowH + rowH * 0.47)
   const body: Pt[] = [
     [cx - pw * 0.18, y0 - rowH * 0.28], [cx + pw * 0.12, y0 - rowH * 0.36], [cx + pw * 0.42, y0 - rowH * 0.13], [cx + pw * 0.8, y0 - rowH * 0.04], [cx + pw * 1.12, y0 + rowH * 0.18],
-    [cx + pw * 1.7, ledge[0]], [cx + hw[1] * 0.96, ledge[1]], [cx + hw[2] * 1.1, ledge[2]], [W + 40, H], [-40, H],
-    [cx - hw[2] * 1.1, ledge[2]], [cx - hw[1] * 0.96, ledge[1]], [cx - pw * 1.75, ledge[0]], [cx - pw * 1.2, y0 + rowH * 0.2], [cx - pw * 0.86, y0 - rowH * 0.01], [cx - pw * 0.5, y0 - rowH * 0.09],
+    [cx + hw[0] * 0.87, ledge[0]], [cx + hw[1] * 0.96, ledge[1]], [cx + hw[2] * 1.1, ledge[2]], [W + 40, H], [-40, H],
+    [cx - hw[2] * 1.1, ledge[2]], [cx - hw[1] * 0.96, ledge[1]], [cx - hw[0] * 0.89, ledge[0]], [cx - pw * 1.2, y0 + rowH * 0.2], [cx - pw * 0.86, y0 - rowH * 0.01], [cx - pw * 0.5, y0 - rowH * 0.09],
   ]
   trace(g, body)
   g.fillStyle = '#31465e'
@@ -238,7 +246,7 @@ export function bakeMountain(L: Layout): { sky: HTMLCanvasElement; land: HTMLCan
   g.restore()
   carvedOutline(g, body, 3, r)
 
-  hut(g, cx - pw * 2.2, ledge[1] + 2, pw * 0.2, r)
+  hut(g, cx - hw[1] + pw * 0.27, ledge[1] + 2, pw * 0.2, r)
 
   const tints = ['#5d7288', '#97693f', '#8a4630']
   for (let row = 0; row < 3; row++) {
@@ -305,8 +313,9 @@ export function bakeMountain(L: Layout): { sky: HTMLCanvasElement; land: HTMLCan
 
   // Painted altitude signs.
   const fs = Math.max(9.5, Math.min(15, rowH * 0.075))
+  const signs = zones(L.farm)
   for (let row = 0; row < 3; row++) {
-    const z = ZONES[row]
+    const z = signs[row]
     const y = ledge[row] + rowH * 0.445
     g.font = `${fs}px "Saira Stencil One"`
     const a = `${z.alt}  ${z.name}`.toUpperCase()

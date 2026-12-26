@@ -1,7 +1,8 @@
-import { NEIGHBOURS, rowOf } from '../game/engine.ts'
+import { SOILS } from '../game/data.ts'
+import { geometry } from '../game/engine.ts'
 import { lineage } from '../game/lineage.ts'
 import { maker } from '../game/rng.ts'
-import type { Hazard } from '../game/types.ts'
+import type { FarmId, Hazard, SoilId } from '../game/types.ts'
 import { C, carvedOutline, gouge, trace, type Ctx, type Pt } from './ink.ts'
 import { bakeMountain, drawAlpaca, layoutFor, type Layout, type Rect } from './mountain.ts'
 import { Press } from './press.ts'
@@ -9,6 +10,10 @@ import { clusterSprite, plantSprite, tuberSprite } from './tuber.ts'
 
 export interface Tag { text: string; tone: 'good' | 'best' | 'bad' | 'flat' }
 export interface View {
+  farm: FarmId
+  soils: (SoilId | null)[]
+  /** Plots whose traits complete a named pair. */
+  pairs: [number, number][]
   board: (string | null)[]
   hazards: Hazard[]
   doomed: Record<number, 'frost' | 'blight'>
@@ -33,6 +38,7 @@ const TAU = Math.PI * 2
 export class Stage {
   layout!: Layout
   view: View = {
+    farm: 'terraces', soils: Array(12).fill(null), pairs: [],
     board: Array(12).fill(null), hazards: Array(12).fill(null), doomed: {}, tags: Array(12).fill(null), hover: -1,
     selected: false, share: 22, exposed: false, yam: null, links: true,
   }
@@ -64,6 +70,7 @@ export class Stage {
   private usePress = true
   private raf = 0
   private pinned = false
+  private readonly glyphs = new Map<SoilId, Path2D>()
 
   constructor(out: HTMLCanvasElement, pinQuality = false) {
     this.out = out
@@ -86,14 +93,19 @@ export class Stage {
     const H = window.innerHeight
     const dpr = Math.min(window.devicePixelRatio || 1, this.maxDpr)
     const f = this.field
-    if (this.bg && this.layout.W === W && this.layout.H === H && this.layout.dpr === dpr && f.x === field.x && f.y === field.y && f.w === field.w && f.h === field.h) return
+    if (this.bg && this.layout.W === W && this.layout.H === H && this.layout.dpr === dpr && this.layout.farm === this.view.farm && f.x === field.x && f.y === field.y && f.w === field.w && f.h === field.h) return
     this.field = field
-    this.layout = layoutFor(W, H, dpr, field)
+    this.layout = layoutFor(W, H, dpr, field, this.view.farm)
     for (const c of [this.out, this.buf]) {
       c.width = Math.round(W * dpr)
       c.height = Math.round(H * dpr)
     }
     this.bg = bakeMountain(this.layout)
+  }
+
+  /** Rebuild the mountain if the run has moved to a different farm. */
+  refit() {
+    if (this.bg && this.layout.farm !== this.view.farm) this.resize({ ...this.field })
   }
 
   hit(x: number, y: number) {
@@ -116,7 +128,7 @@ export class Stage {
     this.anim[p] = { kind, t: 0 }
     const [x, y] = this.center(p)
     if (kind === 'hit') this.dirt(x, y + 10, 8 + power * 10, 0.8 + power * 0.7)
-    else if (kind === 'dead') this.puff(x, y - 10, rowOf(p) === 0 ? C.snow : '#5b5a3a', 22)
+    else if (kind === 'dead') this.puff(x, y - 10, geometry(this.view.farm).row[p] === 0 ? C.snow : '#5b5a3a', 22)
   }
   beam(from: number, links: number[], color: string) {
     for (const to of links) this.beams.push({ from: to, to: from, age: 0, color })
@@ -233,10 +245,10 @@ export class Stage {
 
     this.clouds(g, t)
     this.condor(g, t)
-    this.billboard(g, Math.min(cx + pw * 2.62, W - 6), L.plots[0].top - rowH * 0.02, pw)
+    this.billboard(g, Math.min(cx + Math.max(pw * 2.62, L.half[0] + pw * 0.5), W - 6), L.plots[0].top - rowH * 0.02, pw)
     g.drawImage(this.bg!.land, 0, 0, W, H)
     const blink = t % 4.1 < 0.13
-    drawAlpaca(g, cx + pw * 2.22, L.plots[3].top + 2, pw * 0.21, blink, Math.sin(t * 7) * (Math.sin(t * 0.7) > 0 ? 1 : 0))
+    drawAlpaca(g, cx + L.half[1] - pw * 0.24, L.plots[4].top + 2, pw * 0.21, blink, Math.sin(t * 7) * (Math.sin(t * 0.7) > 0 ? 1 : 0))
 
     if (v.links) this.links(g, t)
     for (let p = 0; p < 12; p++) this.plot(g, p, dt, t)
@@ -334,13 +346,15 @@ export class Stage {
   }
 
   private links(g: Ctx, t: number) {
-    const { board, hover, doomed } = this.view
+    const { board, hover, doomed, pairs, farm } = this.view
     const L = this.layout
+    const near = geometry(farm).near
     for (let a = 0; a < 12; a++) {
       if (!board[a] || doomed[a]) continue
-      for (const b of NEIGHBOURS[a]) {
+      for (const b of near[a]) {
         if (b < a || !board[b] || doomed[b] || board[a] === board[b]) continue
-        const hot = hover === a || hover === b
+        const pair = pairs.some(([x, y]) => (x === a && y === b) || (x === b && y === a))
+        const hot = hover === a || hover === b || pair
         const [x0, y0] = this.center(a)
         const [x1, y1] = this.center(b)
         const my = Math.min(y0, y1) - L.plots[a].plant * (y0 === y1 ? 0.75 : 0.2)
@@ -354,7 +368,7 @@ export class Stage {
           const x = q * q * x0 + 2 * q * u * mx + u * u * x1
           const y = q * q * (y0 - 14) + 2 * q * u * my + u * u * (y1 - 14)
           g.beginPath()
-          g.arc(x, y, (hot ? 3.1 : 2) * (0.5 + Math.sin(u * Math.PI) * 0.6), 0, 7)
+          g.arc(x, y, (pair ? 4.6 : hot ? 3.1 : 2) * (0.5 + Math.sin(u * Math.PI) * 0.6), 0, 7)
           g.fill()
         }
         g.globalAlpha = 1
@@ -365,7 +379,7 @@ export class Stage {
   private plot(g: Ctx, p: number, dt: number, t: number) {
     const L = this.layout
     const q = L.plots[p]
-    const { board, hazards, hover, selected, doomed, yam } = this.view
+    const { board, hazards, hover, selected, doomed, yam, soils } = this.view
     const id = board[p]
     const a = this.anim[p]
     a.t += dt
@@ -376,6 +390,8 @@ export class Stage {
       g.lineWidth = 3
       g.strokeRect(x - 1, q.top - 1, q.w + 2, q.soil + 1)
     }
+
+    if (soils[p]) this.soil(g, q, soils[p], !id && !this.view.tags[p])
 
     if (hazards[p] === 'blight') {
       const r = maker(p + 3)
@@ -458,6 +474,40 @@ export class Stage {
         g.restore()
       }
       g.restore()
+    }
+  }
+
+  /** Special ground: tinted edge and an icon, moved to the corner once something grows there. */
+  private soil(g: Ctx, q: Layout['plots'][number], kind: SoilId, open: boolean) {
+    const s = SOILS[kind]
+    const x = q.x - q.w / 2
+    g.strokeStyle = s.color
+    g.lineWidth = 3.5
+    g.setLineDash([9, 5])
+    g.strokeRect(x + 4, q.top + 4, q.w - 8, q.soil - 8)
+    g.setLineDash([])
+    const named = open && q.w > 96
+    const size = open ? q.soil * (named ? 0.4 : 0.62) : Math.max(17, q.soil * 0.34)
+    const ix = open ? q.x - size / 2 : x - size * 0.2
+    const iy = open ? q.top + q.soil * (named ? 0.13 : 0.19) : q.top - size * 0.35
+    if (!open) {
+      g.fillStyle = C.ink
+      g.fillRect(ix - 3, iy - 3, size + 6, size + 6)
+    }
+    let path = this.glyphs.get(kind)
+    if (!path) this.glyphs.set(kind, (path = new Path2D(s.icon)))
+    g.save()
+    g.translate(ix, iy)
+    g.scale(size / 24, size / 24)
+    g.fillStyle = s.color
+    g.fill(path, 'evenodd')
+    g.restore()
+    if (named) {
+      g.font = `${Math.min(17, q.w * 0.115)}px "Saira Stencil One"`
+      g.textAlign = 'center'
+      g.textBaseline = 'middle'
+      g.fillStyle = s.color
+      g.fillText(s.name.toUpperCase(), q.x, q.top + q.soil * 0.74, q.w - 14)
     }
   }
 

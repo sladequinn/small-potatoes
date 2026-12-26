@@ -30,7 +30,7 @@ class Sound {
   /** Browsers only allow audio after a gesture, so every entry point calls this. */
   wake() {
     if (this.ctx) {
-      if (this.ctx.state === 'suspended') void this.ctx.resume()
+      if (this.ctx.state !== 'running') void this.ctx.resume()
       return
     }
     const Ctor = window.AudioContext
