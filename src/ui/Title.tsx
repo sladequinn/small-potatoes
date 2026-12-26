@@ -4,7 +4,8 @@ import { lineage } from '../game/lineage.ts'
 import { maker } from '../game/rng.ts'
 import { C, canvas, speckle } from '../render/ink.ts'
 import { drawTuber } from '../render/tuber.ts'
-import { resumeRun, startRun } from './actions.ts'
+import { newFarm, resumeRun } from './actions.ts'
+import { Art } from './bits.tsx'
 import { bump, discoveredCount, fmt, S, savedRun } from './store.ts'
 
 /** The logo is printed, not typeset: ink plates, dropouts and a stamp, on one canvas. */
@@ -103,15 +104,17 @@ export function Logo() {
 export function Title() {
   const [saved] = useState(savedRun)
   const known = discoveredCount()
+  const heir = S.ledger.heirloom?.lin
   return (
     <main class="title">
       <Logo />
       <p class="premise">You inherited a crumbling farm on the side of a mountain. Grow potatoes with names. Ruin a corporation that calls everything a yam.</p>
       <div class="title-buttons">
         {saved && <button class="btn red big" data-autofocus onClick={resumeRun}>Continue<small>Season {saved.season}, quota {fmt(saved.quota)}</small></button>}
-        <button class={`btn ${saved ? 'paper' : 'red'} big`} onClick={startRun}>{saved ? 'New farm' : 'Inherit the farm'}<small>{saved ? 'Abandons the current one' : 'Eight seasons, one mountain'}</small></button>
+        <button class={`btn ${saved ? 'paper' : 'red'} big`} onClick={newFarm}>{saved ? 'New farm' : 'Inherit the farm'}<small>{saved ? 'Abandons the current one' : 'Eight seasons, one mountain'}</small></button>
         {known > 0 && <button class="btn slate big" onClick={() => { audio.wake(); audio.paper(); S.ledgerOpen = { tab: 'lineages', id: '' }; bump() }}>Tuber Ledger<small>{known} lineages recorded</small></button>}
       </div>
+      {heir && <p class="heir"><Art id={heir.id} kind="whole" /><span>The last farmer left you <b>{heir.name}</b>. It’ll be in your first hand.</span></p>}
       {S.ledger.bestHarvest > 0 && <p class="records">Best harvest {fmt(S.ledger.bestHarvest)}{S.ledger.justice > 0 && `. Botanical Justice served ${S.ledger.justice === 1 ? 'once' : `${S.ledger.justice} times`}`}</p>}
     </main>
   )

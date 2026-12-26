@@ -3,21 +3,24 @@ import { audio } from '../audio/audio.ts'
 import { VARIETIES } from '../game/data.ts'
 import type { Rect } from '../render/mountain.ts'
 import { Stage } from '../render/stage.ts'
-import { compost, harvest, hurryUp, select } from './actions.ts'
+import { closeInfo, compost, harvest, hurryUp, select } from './actions.ts'
 import { Campaign, Crate, Ending, ExpoInvite, GameOver, Inspector, PayoutSlip, Reveals } from './Events.tsx'
 import { Expo } from './Expo.tsx'
-import { Coach, Ghost, Hand, Hud, Plots, Rail } from './Field.tsx'
+import { FarmPicker } from './FarmPicker.tsx'
+import { Coach, Ghost, Hand, Hud, Peek, Plots, Rail } from './Field.tsx'
+import { Info } from './Info.tsx'
 import { LedgerBook } from './Ledger.tsx'
 import { Market } from './Market.tsx'
 import { Menu } from './Menu.tsx'
+import { PosterSheet } from './Poster.tsx'
 import { Title } from './Title.tsx'
-import { bump, S, setSettings, useStore } from './store.ts'
+import { bump, isWide, S, setSettings, useStore } from './store.ts'
 
 /** Where the mountain goes, given what the interface leaves free. */
 function fieldRect(title: boolean): Rect {
   const W = innerWidth
   const H = innerHeight
-  const wide = W >= 900
+  const wide = isWide()
   if (title) return wide ? { x: W * 0.55, y: H * 0.12, w: W * 0.41, h: H * 0.8 } : { x: 0, y: H * 0.5, w: W, h: H * 0.5 }
   const box = (q: string) => document.querySelector(q)?.getBoundingClientRect()
   const hand = box('.hand-zone')
@@ -26,10 +29,12 @@ function fieldRect(title: boolean): Rect {
   const bottom = (hand?.top ?? H * 0.78) - 4
   if (wide) {
     const x = (hud?.right ?? 270) + 6
-    return { x, y: 14, w: (rail?.left ?? W - 230) - x - 6, h: bottom - 14 }
+    // A sideways phone keeps a strip at the top for the line that explains your seed.
+    const y = H <= 520 ? 42 : 14
+    return { x, y, w: (rail?.left ?? W - 230) - x - 6, h: bottom - y }
   }
   const top = Math.max(hud?.bottom ?? 120, rail?.bottom ?? 0) + 10
-  return { x: 0, y: top, w: W, h: Math.max(180, bottom - top) }
+  return { x: 0, y: top, w: W, h: Math.max(150, bottom - top) }
 }
 
 export function App() {
@@ -53,18 +58,22 @@ export function App() {
     }
     addEventListener('resize', onResize)
     const wake = () => audio.wake()
-    addEventListener('pointerdown', wake)
+    const waking = ['pointerdown', 'pointerup', 'click'] as const
+    for (const w of waking) addEventListener(w, wake)
     const key = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement).tagName === 'INPUT') return
       if (e.key === 'Escape') {
-        if (S.ledgerOpen) S.ledgerOpen = null
+        if (S.poster) S.poster = ''
+        else if (S.ledgerOpen) S.ledgerOpen = null
         else if (S.menuOpen) S.menuOpen = false
+        else if (S.info) return closeInfo()
+        else if (S.pickingFarm) S.pickingFarm = false
         else if (S.sel !== null) S.sel = null
         else return
         audio.click()
         return bump()
       }
-      const field = S.screen === 'run' && S.run?.phase === 'field' && !S.reveals.length && !S.menuOpen && !S.ledgerOpen
+      const field = S.screen === 'run' && S.run?.phase === 'field' && !S.reveals.length && !S.menuOpen && !S.ledgerOpen && !S.info && !S.poster && !S.pickingFarm
       if (!field) return
       if (e.key === ' ' && !(e.target as HTMLElement).closest('.card, .plot, .btn')) {
         e.preventDefault()
@@ -85,13 +94,14 @@ export function App() {
     return () => {
       st.destroy()
       removeEventListener('resize', onResize)
-      removeEventListener('pointerdown', wake)
+      for (const w of waking) removeEventListener(w, wake)
       removeEventListener('keydown', key)
     }
   }, [])
 
   useLayoutEffect(() => {
     const st = S.stage!
+    if (title) Object.assign(st.view, { farm: 'terraces', soils: Array(12).fill(null), pairs: [] })
     st.resize(fieldRect(title))
     if (title) {
       const show = ['ruki', 'ajanhuiri', 'huamantanga', 'yanapina', 'huayro', 'pukasonqo', 'tumbay', 'yungay', 'leona', 'canchan', 'cacho', 'peruanita']
@@ -122,6 +132,7 @@ export function App() {
           <Rail run={run} />
           {run.phase === 'field' && <Plots run={run} />}
           <Hand run={run} />
+          {run.phase === 'field' && <Peek run={run} />}
           {run.phase === 'field' && <Coach run={run} />}
           <Ghost run={run} />
           {S.slam && <div key={S.slam.n} class={`slam ${S.slam.tone}`}><span>{S.slam.text}</span></div>}
@@ -138,8 +149,11 @@ export function App() {
           </>}
         </div>
       )}
+      {!title && S.info && <Info run={run} />}
+      {S.pickingFarm && <FarmPicker />}
       {S.menuOpen && <Menu />}
       {S.ledgerOpen && <LedgerBook />}
+      {S.poster && <PosterSheet id={S.poster} />}
     </>
   )
 }

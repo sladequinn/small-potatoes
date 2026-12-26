@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks'
 import { audio } from '../audio/audio.ts'
 import { abandon, toTitle } from './actions.ts'
 import { Sheet } from './bits.tsx'
-import { bump, S, setSettings } from './store.ts'
+import { bump, S, save, setSettings } from './store.ts'
 
 export function Menu() {
   const [sure, setSure] = useState(false)
@@ -12,6 +12,7 @@ export function Menu() {
     bump()
   }
   const s = S.settings
+  const [again, setAgain] = useState(false)
   return (
     <Sheet label="Menu" class="dark" onClose={close}>
       <div class="menu">
@@ -24,6 +25,7 @@ export function Menu() {
           <p>Harvest <b>climbs uphill</b>: Valley, then Mid-Slope, then Freeze Line. Every plant adds <b class="yv">Yield</b> and <b class="fv">Flavor</b>. Your score is one times the other, so anything that multiplies wants to go last.</p>
           <p>Two <b>different</b> varieties side by side give each other +1 Flavor, and sometimes a hybrid seed. Hybrids keep their Flavor when Big Yam dulls the town’s palate.</p>
           <p>Seeds come back to your bag after each harvest. Plants that <b>die</b> don’t. Lose the last one and that variety is gone.</p>
+          <p>Most things can be tapped. <button class="link" disabled={again} onClick={() => { audio.paper(); S.ledger.seen = []; S.taught = ''; setAgain(true); save(); bump() }}>{again ? 'You’ll see the tips again as you play' : 'Show me the tips again'}</button></p>
           <p class="keys"><kbd>1</kbd>–<kbd>8</kbd> pick a seed <kbd>Space</kbd> harvest <kbd>C</kbd> compost <kbd>L</kbd> ledger <kbd>Esc</kbd> close</p>
         </div>
         <div class="row">

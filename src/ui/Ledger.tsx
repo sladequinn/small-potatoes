@@ -1,12 +1,12 @@
-import { RELICS, TRAITS, ZONES } from '../game/data.ts'
+import { COMBOS, RELICS, SOILS, TRAITS, zones } from '../game/data.ts'
 import { lineage } from '../game/lineage.ts'
 import * as R from '../game/run.ts'
-import type { RelicId, TraitId } from '../game/types.ts'
+import type { RelicId, SoilId, TraitId } from '../game/types.ts'
 import { audio } from '../audio/audio.ts'
-import { Art, RelicIcon, Sheet, TraitIcon } from './bits.tsx'
+import { Art, Glyph, RelicIcon, Sheet, TraitIcon } from './bits.tsx'
 import { bump, catalogue, fmt, S } from './store.ts'
 
-const TABS = [['lineages', 'Lineages'], ['traits', 'Traits'], ['relics', 'Relics']] as const
+const TABS = [['lineages', 'Lineages'], ['combos', 'Combos'], ['traits', 'Traits'], ['relics', 'Relics']] as const
 
 function where(traits: TraitId[], id: string) {
   if (id === 'yam') return 'Valley only. It is from Louisiana.'
@@ -100,9 +100,20 @@ export function LedgerBook() {
                     </div>
                   )}
                   <p class="hand-note">{where(l.traits, l.id)}{e.extinctions > 0 && ` Lost ${e.extinctions === 1 ? 'once' : `${e.extinctions} times`}. Don’t do that again.`}</p>
+                  {l.id !== 'yam' && <button class="btn red" onClick={() => { audio.paper(); S.poster = l.id; bump() }}>Print its seed packet</button>}
                 </>
               ) : <p class="hand-note">Nothing recorded yet. Inherit a farm and dig something up.</p>}
             </div>
+          </div>
+        )}
+        {open.tab === 'combos' && (
+          <div class="page glossary">
+            <h2>Good neighbours</h2>
+            <p class="hand-note">{S.ledger.combos.length} of {COMBOS.length} found. Plant one next to the other. Pays once per harvest.</p>
+            <ul>{COMBOS.map((c) => {
+              const k = S.ledger.combos.includes(c.id)
+              return <li key={c.id} class={k ? '' : 'unfound'}><span class="pair"><TraitIcon t={c.pair[0]} size={24} />{k ? <TraitIcon t={c.pair[1]} size={24} /> : <span class="ticon mystery">?</span>}</span><span><b>{k ? c.name : 'Not yet found'}</b>{k ? <>{TRAITS[c.pair[0]].name} beside {TRAITS[c.pair[1]].name}: {c.text}<em>{c.quip}</em></> : `${TRAITS[c.pair[0]].name} gets on well with something.`}</span></li>
+            })}</ul>
           </div>
         )}
         {open.tab === 'traits' && (
@@ -110,7 +121,9 @@ export function LedgerBook() {
             <h2>Traits, and what they get away with</h2>
             <ul>{(Object.keys(TRAITS) as TraitId[]).map((t) => <li key={t}><TraitIcon t={t} size={28} /><span><b>{TRAITS[t].name}</b>{TRAITS[t].text}</span></li>)}</ul>
             <h2>Altitude</h2>
-            <ul>{ZONES.map((z) => <li key={z.name}><span><b>{z.alt}, {z.name}</b>{z.rule}. {z.short}.</span></li>)}</ul>
+            <ul>{zones(run?.farm ?? 'terraces').map((z) => <li key={z.name}><span><b>{z.alt}, {z.name}</b>{z.rule}. {z.short}.</span></li>)}</ul>
+            <h2>Special plots</h2>
+            <ul>{(Object.keys(SOILS) as SoilId[]).map((s) => <li key={s}><span class="ticon" style={{ background: SOILS[s].color, color: '#120f12' }}><Glyph d={SOILS[s].icon} size={28} /></span><span><b>{SOILS[s].name}</b>{SOILS[s].text}</span></li>)}</ul>
           </div>
         )}
         {open.tab === 'relics' && (

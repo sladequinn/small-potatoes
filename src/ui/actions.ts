@@ -1,8 +1,10 @@
 import { audio } from '../audio/audio.ts'
 import * as R from '../game/run.ts'
-import type { HarvestResult, Step } from '../game/types.ts'
+import { reaction } from '../game/chip.ts'
+import { COMBOS } from '../game/data.ts'
+import type { EvidenceId, FarmId, HarvestResult, Run, Step } from '../game/types.ts'
 import { C } from '../render/ink.ts'
-import { bump, fmtF, note, noteBag, noteHarvest, S, save, savedRun } from './store.ts'
+import { bump, fmtF, money, note, noteBag, noteHarvest, S, save, savedRun, type Topic } from './store.ts'
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 let hurry = 1
@@ -11,21 +13,81 @@ export function hurryUp() {
   if (S.busy) hurry = 0.3
 }
 
+/** A tap you can feel, on phones that allow it. */
+function buzz(ms: number) {
+  if (!S.settings.calm) navigator.vibrate?.(ms)
+}
+
 function mood() {
   const p = S.run?.phase
   audio.setMood(S.screen === 'title' ? 'title' : p === 'market' || p === 'crate' ? 'market' : p === 'campaign' || p === 'inspector' || p === 'gameover' ? 'yam' : p === 'expo' ? 'market' : p === 'ending' ? 'victory' : 'field')
 }
+
+/** What this player is looking at for the first time, most pressing first. */
+function lesson(run: Run): Topic | null {
+  const market = run.phase === 'market'
+  const field = run.phase === 'field' && run.harvestCount > 0
+  const due: [Topic, boolean][] = [
+    ['heat', market && run.heat > 0],
+    ['chuno', (field || market) && run.chuno > 0],
+    ['seeds', market],
+    ['case', market && run.yam.offered > 0 && !run.won],
+    ['share', market && run.season > 1],
+    ['soil', field && run.soils.some(Boolean)],
+    ['combos', field && run.combosSeen.length > 0],
+  ]
+  return due.find(([t, now]) => now && !S.ledger.seen.includes(t))?.[0] ?? null
+}
+const moment = (run: Run) => `${run.season}:${run.phase}:${run.harvestCount}`
+/** Explain one new thing at a time, at the moment it first matters. */
+function teach() {
+  const run = S.run
+  if (!run || S.screen !== 'run' || S.busy || S.info || S.reveals.length) return
+  const topic = lesson(run)
+  const now = moment(run)
+  if (!topic || (S.taught === now && topic !== 'heat')) return
+  S.taught = now
+  S.ledger.seen.push(topic)
+  S.info = { topic, first: true }
+  audio.paper()
+}
+export function explain(topic: Topic) {
+  if (S.busy) return hurryUp()
+  audio.wake()
+  audio.paper()
+  if (!S.ledger.seen.includes(topic)) S.ledger.seen.push(topic)
+  S.info = { topic, first: false }
+  bump()
+}
+export function closeInfo() {
+  audio.click()
+  S.info = null
+  settle()
+}
+
 function settle() {
+  teach()
   mood()
   save()
   bump()
 }
 
-export function startRun() {
+/** The first farm is always the classic one. After that, there is a choice. */
+export function newFarm() {
+  audio.wake()
+  if (!S.ledger.runs) return startRun()
+  audio.paper()
+  S.pickingFarm = true
+  bump()
+}
+export function startRun(farm: FarmId = 'terraces') {
   audio.wake()
   audio.stamp(0.7)
-  S.run = R.newRun((Date.now() ^ (Math.random() * 2 ** 31)) | 0)
+  S.run = R.newRun((Date.now() ^ (Math.random() * 2 ** 31)) | 0, farm, S.ledger.heirloom?.lin ?? null)
+  S.pickingFarm = false
+  S.taught = ''
   S.ledger.runs++
+  if (S.ledger.heirloom) S.ledger.heirloom.farms++
   noteBag(S.run)
   R.afterCampaign(S.run)
   S.screen = 'run'
@@ -55,11 +117,14 @@ export function resumeRun() {
     else if (run.harvestsLeft <= 0) run.phase = 'gameover'
     else R.deal(run)
   }
+  S.taught = moment(run)
   settle()
 }
 export function toTitle() {
   S.screen = 'title'
   S.menuOpen = false
+  S.info = null
+  S.pickingFarm = false
   S.busy = false
   S.disp = null
   S.sel = null
@@ -77,6 +142,7 @@ export function select(uid: number | null) {
   if (S.busy) return
   audio.wake()
   S.sel = S.sel === uid ? null : uid
+  S.hover = -1
   if (S.sel !== null) audio.pick(S.run!.hand.indexOf(uid!))
   if (S.run!.tutorial === 0 && S.sel !== null) S.run!.tutorial = 1
   bump()
@@ -91,6 +157,7 @@ export function setHover(p: number) {
 export function plantAt(uid: number, p: number) {
   const run = S.run!
   if (S.busy) return
+  const before = R.forecast(run).combos
   if (!R.plant(run, uid, p)) {
     audio.deny()
     S.stage?.shake(3)
@@ -99,7 +166,12 @@ export function plantAt(uid: number, p: number) {
   S.stage?.planted(p)
   S.stage?.shake(2.5)
   audio.thud()
+  buzz(12)
   S.sel = null
+  R.forecast(run).combos.filter((c) => !before.includes(c)).forEach((c, i) => {
+    S.stage?.pop(p, `${COMBOS.find((x) => x.id === c)!.name.toUpperCase()}!`, 'note', 0.95)
+    setTimeout(() => audio.chime(6 + i * 2, 0.5), 90 + i * 90)
+  })
   if (run.tutorial < 2) run.tutorial = 2
   settle()
 }
@@ -107,12 +179,17 @@ export function clickPlot(p: number) {
   const run = S.run!
   if (S.busy) return hurryUp()
   if (S.sel !== null) return plantAt(S.sel, p)
+  // Touch has no hover, so a tap on open ground is how you ask what it is.
+  S.hover = p
   const u = run.board[p]
   if (u !== null && R.unplant(run, p)) {
     audio.pull()
     S.sel = u
     settle()
-  } else if (u !== null || run.hazards[p] === 'tape') audio.deny()
+  } else {
+    if (u !== null || run.hazards[p] === 'tape') audio.deny()
+    bump()
+  }
 }
 export function compost(uid = S.sel) {
   const run = S.run!
@@ -132,7 +209,8 @@ const POP: Record<Step['kind'], (s: Step) => [string, 'yield' | 'flavor' | 'mult
   trample: () => ['TRAMPLED', 'bad'],
   again: () => ['AGAIN!', 'note'],
   chuno: () => ['+1 CHUÑO', 'chuno'],
-  cash: (s) => [`+$${s.amt}`, 'cash'],
+  cash: (s) => [`+${money(s.amt)}`, 'cash'],
+  combo: (s) => [`${s.label.toUpperCase()}!`, 'note'],
   yam: () => null,
 }
 
@@ -166,6 +244,9 @@ async function play(r: HarvestResult, gone: () => boolean) {
     } else if (s.kind === 'trample') {
       st.strike(s.plot, 'flat', power)
       audio.thud()
+    } else if (s.kind === 'combo') {
+      audio.chime(chain + 2, power)
+      if (!S.ledger.combos.includes(s.combo!)) S.ledger.combos.push(s.combo!)
     } else if (s.kind === 'cash') audio.cash()
     else if (s.kind === 'chuno') audio.freeze()
     else if (!s.head) audio.tickYield()
@@ -175,7 +256,7 @@ async function play(r: HarvestResult, gone: () => boolean) {
     S.disp = { y: s.yieldAfter, f: s.flavorAfter, total: null, beat: ++n, chain }
     S.relicPing = s.relic ?? null
     bump()
-    const base = s.kind === 'mult' || s.kind === 'death' ? 300 : s.head ? 215 : 150
+    const base = s.kind === 'mult' || s.kind === 'death' || s.kind === 'combo' ? 300 : s.head ? 215 : 150
     await sleep(Math.max(34, base * Math.max(0.26, 1 - n * 0.019) * hurry))
   }
   S.relicPing = null
@@ -206,6 +287,7 @@ export async function harvest() {
   S.disp = { y: r.yield, f: r.flavor, total: r.score, beat: r.steps.length, chain: S.disp!.chain }
   bump()
   audio.stamp(Math.min(1, 0.4 + single))
+  buzz(nuclear ? 90 : 35)
   st.shake(8 + Math.min(14, single * 12))
   if (nuclear) {
     audio.nuke()
@@ -226,7 +308,10 @@ export async function harvest() {
   run.tutorial = Math.max(run.tutorial, 3)
   for (const id of out.extinct) {
     note(id).extinctions++
-    S.reveals.push({ kind: 'extinct', id })
+    const h = S.ledger.heirloom
+    const mourned = h?.lin.id === id && run.heirloom === id ? h.farms : undefined
+    if (mourned) S.ledger.heirloom = null
+    S.reveals.push({ kind: 'extinct', id, heirloom: mourned })
   }
   if (out.hybrid) {
     const fresh = !S.ledger.entries[out.hybrid.lin.id]
@@ -234,6 +319,7 @@ export async function harvest() {
     S.reveals.push({ kind: 'hybrid', lin: out.hybrid.lin, isNew: fresh, uid: run.nextUid - 1 })
   }
   if (out.yam) S.reveals.push({ kind: 'yam', what: out.yam })
+  found(out.evidence)
   st.heatTarget = 0
   save()
 
@@ -246,13 +332,13 @@ export async function harvest() {
       await sleep(1000)
       S.slam = null
       if (gone()) return
-      R.closeSeason(run)
-      S.ledger.bestSeason = Math.max(S.ledger.bestSeason, run.season)
+      found(R.closeSeason(run))
+      record(run)
       audio.cash()
     } else if (out.failed) {
       run.phase = 'gameover'
       audio.fail()
-      S.ledger.bestSeason = Math.max(S.ledger.bestSeason, run.season)
+      record(run)
     } else {
       R.deal(run)
       audio.paper()
@@ -266,6 +352,24 @@ export async function harvest() {
     announce()
     bump()
   } else await next()
+}
+
+function record(run: Run) {
+  S.ledger.bestSeason = Math.max(S.ledger.bestSeason, run.season)
+  S.ledger.farms[run.farm] = Math.max(S.ledger.farms[run.farm] ?? 0, run.season)
+}
+export function found(ids: EvidenceId[]) {
+  for (const id of ids) S.reveals.push({ kind: 'evidence', id })
+}
+/** Will a living hybrid to whoever farms next. */
+export function bequeath(id: string) {
+  const l = S.run!.hybrids[id]
+  const h = S.ledger.heirloom
+  if (!l) return
+  S.ledger.heirloom = { lin: l, farms: h?.lin.id === id ? h.farms : 0 }
+  audio.stamp(0.5)
+  save()
+  bump()
 }
 
 function announce() {
@@ -290,7 +394,8 @@ export function closeReveal(sell = false) {
   else {
     const f = S.afterReveals
     S.afterReveals = null
-    f?.()
+    if (f) f()
+    else settle()
   }
   save()
   bump()
@@ -304,6 +409,17 @@ export function attempt(ok: unknown, sound: () => void = () => audio.cash()) {
   settle()
   return !!ok
 }
+/** Sabotage in the market: it works, Chip hears about it, and it may turn something up. */
+export function sabotage(kind: 'billboard' | 'tasting', pay: 'chuno' | 'cash') {
+  const run = S.run!
+  const ok = kind === 'billboard' ? R.tearBillboard(run, pay) : R.hostTasting(run, pay)
+  if (ok) {
+    S.chipSays = reaction(run, kind)
+    found((kind === 'billboard' ? (['label'] as const) : (['chef'] as const)).filter((e) => R.give(run, e)))
+    if (kind === 'billboard') S.stage?.shake(9)
+  }
+  attempt(ok, () => (kind === 'billboard' ? audio.tear() : audio.discover()))
+}
 export function proceed(f: () => void, sound: () => void = () => audio.click()) {
   f()
   sound()
@@ -312,6 +428,7 @@ export function proceed(f: () => void, sound: () => void = () => audio.click()) 
 }
 export function nextSeason() {
   const run = S.run!
+  S.chipSays = ''
   proceed(() => {
     R.startSeason(run)
     if (run.campaign === 'none' && run.phase === 'campaign') R.afterCampaign(run)

@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'preact/hooks'
 import { audio } from '../audio/audio.ts'
 import { VARIETIES } from '../game/data.ts'
+import { geometry } from '../game/engine.ts'
 import { hasLineage, lineage, register } from '../game/lineage.ts'
 import * as R from '../game/run.ts'
-import type { HarvestResult, Lineage, Run } from '../game/types.ts'
+import type { ComboId, EvidenceId, FarmId, HarvestResult, Lineage, RelicId, Run } from '../game/types.ts'
 import type { Stage, Tag } from '../render/stage.ts'
 
 export interface LedgerEntry {
@@ -19,12 +20,20 @@ export interface Ledger {
   justice: number
   bestHarvest: number
   bestSeason: number
+  /** Furthest season reached on each farm. */
+  farms: Partial<Record<FarmId, number>>
+  combos: ComboId[]
+  /** Things already explained once. */
+  seen: string[]
+  heirloom: { lin: Lineage; farms: number } | null
 }
+export type Topic = 'quota' | 'score' | 'harvests' | 'compost' | 'cash' | 'chuno' | 'share' | 'heat' | 'seeds' | 'soil' | 'combos' | 'case' | 'campaign' | `relic:${RelicId}`
 export interface Settings { volume: number; music: boolean; calm: boolean }
 
 export type Reveal =
   | { kind: 'hybrid'; lin: Lineage; isNew: boolean; uid: number }
-  | { kind: 'extinct'; id: string }
+  | { kind: 'extinct'; id: string; heirloom?: number }
+  | { kind: 'evidence'; id: EvidenceId }
   | { kind: 'yam'; what: 'grew' | 'proof' | 'confiscated' }
   | { kind: 'inspector'; text: string }
 
@@ -61,13 +70,24 @@ export const S = {
   slam: null as { text: string; tone: 'red' | 'gold'; n: number } | null,
   reveals: [] as Reveal[],
   afterReveals: null as (() => void) | null,
-  ledgerOpen: null as { tab: 'lineages' | 'traits' | 'relics'; id: string } | null,
+  ledgerOpen: null as { tab: 'lineages' | 'combos' | 'traits' | 'relics'; id: string } | null,
   menuOpen: false,
-  ledger: load<Ledger>(KEY.ledger, { entries: {}, runs: 0, justice: 0, bestHarvest: 0, bestSeason: 0 }),
+  info: null as { topic: Topic; first: boolean } | null,
+  /** The moment a lesson was last given, so they arrive one at a time. */
+  taught: '',
+  pickingFarm: false,
+  poster: '',
+  /** Chip's latest reply, pinned up in the market. */
+  chipSays: '',
+  ledger: load<Ledger>(KEY.ledger, { entries: {}, runs: 0, justice: 0, bestHarvest: 0, bestSeason: 0, farms: {}, combos: [], seen: [], heirloom: null }),
   settings: load<Settings>(KEY.settings, { volume: 0.8, music: true, calm: prefersCalm }),
 }
 
 for (const e of Object.values(S.ledger.entries)) if (e.lin) register(e.lin)
+if (S.ledger.heirloom) register(S.ledger.heirloom.lin)
+
+/** Side-by-side layout: desktops, and phones held sideways. */
+export const isWide = () => innerWidth >= 900 || (innerHeight <= 520 && innerWidth > innerHeight)
 
 const subs = new Set<() => void>()
 export function useStore() {
@@ -86,9 +106,9 @@ export function bump() {
 
 export function savedRun(): Run | null {
   const r = load<Run | { v: 0 }>(KEY.run, { v: 0 })
-  if (r.v !== 1) return null
+  if (r.v === 0) return null
   for (const l of Object.values(r.hybrids)) register(l)
-  return Object.values(r.seeds).every(hasLineage) ? r : null
+  return Object.values(r.seeds).every(hasLineage) ? R.migrate(r) : null
 }
 export function save() {
   const r = S.run
@@ -134,6 +154,8 @@ export function fmt(n: number): string {
   for (const [d, s] of u) if (n >= d) return n / d >= 1e4 ? n.toExponential(2).replace('e+', 'e') : `${(n / d).toFixed(n / d < 100 ? 2 : 1)}${s}`
   return String(n)
 }
+/** The engine counts in thousands; the farm is a business and does not. */
+export const money = (n: number) => `$${(n * 1000).toLocaleString('en-US')}`
 export const fmtF = (n: number) => (n >= 1000 ? fmt(n) : String(Math.round(n * 10) / 10))
 
 /** Push the current run and selection to the stage. During a harvest the director owns the board. */
@@ -146,6 +168,8 @@ export function syncStage() {
   if (!run || S.screen === 'title') return
   v.share = run.share
   v.exposed = run.won
+  v.farm = run.farm
+  st.refit()
   if (S.busy) {
     v.tags = Array(12).fill(null)
     v.selected = false
@@ -154,6 +178,8 @@ export function syncStage() {
   const active = S.drag?.uid ?? S.sel
   const now = R.forecast(run)
   v.board = run.board.map((u) => (u === null ? null : run.seeds[u]))
+  v.soils = run.phase === 'field' ? run.soils : Array(12).fill(null)
+  v.pairs = now.steps.flatMap((s): [number, number][] => (s.kind === 'combo' ? [[s.plot, s.links![0]]] : []))
   v.hazards = run.phase === 'field' ? run.hazards : Array(12).fill(null)
   v.doomed = Object.fromEntries(now.deaths.map((d) => [d.plot, d.cause]))
   v.selected = active !== null
@@ -169,7 +195,7 @@ export function syncStage() {
     const tags: (Tag | null)[] = v.board.map((there, p) => {
       if (there && S.hover !== p) return null
       const r = R.tryPlant(run, active, p)
-      if (!r) return isYam && !there ? { text: 'TOO COLD', tone: 'flat' } : null
+      if (!r) return isYam && !there ? { text: geometry(run.farm).row[p] === 2 ? 'TAPED' : 'TOO COLD', tone: 'flat' } : null
       if (isYam) {
         const b = [...run.board]
         b[p] = active
